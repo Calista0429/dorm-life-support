@@ -2,6 +2,7 @@ package com.tongshe.web;
 
 import com.tongshe.common.exception.AppException;
 import com.tongshe.common.exception.ErrorCode;
+import com.tongshe.common.result.Result;
 import com.tongshe.support.IntegrationTest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -12,6 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -108,6 +110,28 @@ class ErrorMappingTest extends IntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void wrongMethod_returns405Validation() throws Exception {
+        mvc.perform(post("/api/_t/money"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION"));
+    }
+
+    @Test
+    void unsupportedMediaType_returns415Validation() throws Exception {
+        mvc.perform(post("/api/_t/valid").contentType(MediaType.TEXT_PLAIN).content("x"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION"));
+    }
+
+    @Test
+    void missingRequestParam_returns400Validation() throws Exception {
+        mvc.perform(get("/api/_t/param"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION"))
+                .andExpect(jsonPath("$.msg").value(containsString("q")));
+    }
+
     record ValidBody(@NotBlank String title) {
     }
 
@@ -139,20 +163,25 @@ class ErrorMappingTest extends IntegrationTest {
                 return body;
             }
 
+            @GetMapping("/param")
+            Object param(@RequestParam String q) {
+                return q;
+            }
+
             @GetMapping("/boom")
             Object boom() {
                 throw new IllegalStateException("secret detail");
             }
 
             @GetMapping("/money")
-            com.tongshe.common.result.Result<Map<String, BigDecimal>> money() {
-                return com.tongshe.common.result.Result.success(
+            Result<Map<String, BigDecimal>> money() {
+                return Result.success(
                         Map.of("amount", new BigDecimal("248.6"), "whole", new BigDecimal("5")));
             }
 
             @GetMapping("/time")
-            com.tongshe.common.result.Result<Map<String, Object>> time() {
-                return com.tongshe.common.result.Result.success(
+            Result<Map<String, Object>> time() {
+                return Result.success(
                         Map.of("at", Instant.now(clock), "on", LocalDate.of(2026, 12, 10)));
             }
         }
