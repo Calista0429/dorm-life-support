@@ -1,0 +1,52 @@
+{
+  "screenCount": 43,
+  "nodeCount": 3536,
+  "linkCount": 417,
+  "issues": [],
+  "amountChecks": "passed",
+  "figmaEditor": "Connected; native editable layers created and verified",
+  "svgRendering": {
+    "renderer": "Qt 6 SVG, offscreen",
+    "renderedArtboards": 43
+  },
+  "textMeasurement": {
+    "font": "PingFang SC",
+    "measuredNodes": 1693,
+    "widthOverflows": 0
+  },
+  "visualReview": [
+    "overview",
+    "expenses",
+    "expense-new",
+    "repair-detail",
+    "reports",
+    "purchases",
+    "members",
+    "mobile-home",
+    "mobile-expense",
+    "mobile-repair",
+    "mobile-accept"
+  ],
+  "browserInteractionCheck": "Not executed: browser runtime dependency issue; standalone browser launch blocked by local sandbox. Links checked structurally.",
+  "nativeFigmaFileGenerated": true,
+  "localFigExported": false,
+  "figmaFileUrl": "https://www.figma.com/design/EHdHz2iu5xS9CcqL4pG1UL/?node-id=9-251",
+  "figmaVersionId": "2431582313953756047",
+  "nativeFigma": {
+    "screens": 43,
+    "textNodes": 1693,
+    "components": 60,
+    "autoLayoutComponents": 60,
+    "variables": 73,
+    "textStyles": 45,
+    "verifiedNavigations": 404,
+    "skippedSelfLinks": 13,
+    "missingFonts": 0,
+    "font": "Noto Sans SC",
+    "visuallyReviewed": [
+      "overview",
+      "repair-detail",
+      "mobile-expense"
+    ]
+  }
+}

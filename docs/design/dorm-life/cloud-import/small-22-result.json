@@ -1,0 +1,413 @@
+{
+  "createdOrMutatedNodeIds": [
+    "0:1",
+    "9:3733",
+    "9:3732",
+    "9:3734",
+    "9:3735",
+    "9:3736",
+    "9:3737",
+    "9:3738",
+    "9:3739",
+    "9:3740",
+    "9:3741",
+    "9:3743",
+    "9:3742",
+    "9:3745",
+    "9:3746",
+    "9:3744",
+    "9:3747",
+    "9:3749",
+    "9:3750",
+    "9:3748",
+    "9:3751",
+    "9:3753",
+    "9:3754",
+    "9:3752",
+    "9:3755",
+    "9:3757",
+    "9:3758",
+    "9:3756",
+    "9:3759",
+    "9:3760",
+    "9:3762",
+    "9:3761",
+    "8:125",
+    "9:3763",
+    "I9:3763;9:3762",
+    "9:3765",
+    "9:3766",
+    "9:3767",
+    "9:3769",
+    "9:3768",
+    "9:3770",
+    "9:3771",
+    "I9:3771;9:3706",
+    "9:3773",
+    "9:3774",
+    "9:3775",
+    "9:3776",
+    "I9:3776;9:3706",
+    "9:3778",
+    "9:3779",
+    "9:3780",
+    "9:3781",
+    "I9:3781;9:3706",
+    "9:3783",
+    "9:3784",
+    "9:3785",
+    "9:3786",
+    "I9:3786;9:3699",
+    "9:3789",
+    "9:3790",
+    "9:3788",
+    "9:3791",
+    "9:3792",
+    "9:3793",
+    "9:3794",
+    "9:3795",
+    "9:3796",
+    "9:3797",
+    "I9:3797;9:3729",
+    "8:124",
+    "9:3800",
+    "9:3799",
+    "9:3801",
+    "9:3802",
+    "9:3803",
+    "9:3804",
+    "9:3805",
+    "9:3806",
+    "9:3807",
+    "9:3808",
+    "9:3810",
+    "9:3809",
+    "9:3812",
+    "9:3813",
+    "9:3811",
+    "9:3814",
+    "9:3816",
+    "9:3817",
+    "9:3815",
+    "9:3818",
+    "9:3820",
+    "9:3821",
+    "9:3819",
+    "9:3822",
+    "9:3824",
+    "9:3825",
+    "9:3823",
+    "9:3826",
+    "9:3827",
+    "9:3829",
+    "9:3828",
+    "9:3830",
+    "I9:3830;9:3829",
+    "9:3832",
+    "9:3833",
+    "9:3835",
+    "9:3836",
+    "9:3834",
+    "9:3837",
+    "9:3838",
+    "9:3839",
+    "9:3840",
+    "9:3841",
+    "9:3842",
+    "9:3843",
+    "9:3844",
+    "9:3845",
+    "9:3846",
+    "9:3847",
+    "9:3848",
+    "9:3849",
+    "9:3850",
+    "9:3852",
+    "9:3851",
+    "9:3853",
+    "I9:3853;9:3852",
+    "9:3856",
+    "9:3855",
+    "9:3857",
+    "9:3858",
+    "9:3859",
+    "9:3860",
+    "9:3861",
+    "9:3862",
+    "9:3863",
+    "9:3864",
+    "9:3866",
+    "9:3865",
+    "9:3868",
+    "9:3869",
+    "9:3867",
+    "9:3870",
+    "9:3872",
+    "9:3873",
+    "9:3871",
+    "9:3874",
+    "9:3876",
+    "9:3877",
+    "9:3875",
+    "9:3878",
+    "9:3880",
+    "9:3881",
+    "9:3879",
+    "9:3882",
+    "9:3883",
+    "9:3885",
+    "9:3884",
+    "9:3886",
+    "I9:3886;9:3885",
+    "9:3888",
+    "9:3889",
+    "9:3891",
+    "9:3890",
+    "9:3892",
+    "9:3893",
+    "9:3894",
+    "9:3895",
+    "9:3896",
+    "9:3897",
+    "9:3898",
+    "9:3899",
+    "9:3900",
+    "9:3901",
+    "9:3902",
+    "9:3903",
+    "9:3904",
+    "9:3905",
+    "9:3906",
+    "9:3907",
+    "9:3908",
+    "I9:3908;9:3852",
+    "9:3910",
+    "I9:3910;9:3729",
+    "9:3913",
+    "9:3912",
+    "9:3914",
+    "9:3915",
+    "9:3916",
+    "9:3917",
+    "9:3918",
+    "9:3919",
+    "9:3920",
+    "9:3921",
+    "9:3923",
+    "9:3922",
+    "9:3925",
+    "9:3926",
+    "9:3924",
+    "9:3927",
+    "9:3929",
+    "9:3930",
+    "9:3928",
+    "9:3931",
+    "9:3933",
+    "9:3934",
+    "9:3932",
+    "9:3935",
+    "9:3937",
+    "9:3938",
+    "9:3936",
+    "9:3939",
+    "9:3940",
+    "9:3941",
+    "9:3942",
+    "9:3943",
+    "9:3944",
+    "9:3945",
+    "9:3946",
+    "I9:3946;9:3729"
+  ],
+  "newComponents": {
+    "[\"badge\",\"green\",96,26,\"#E8F2EB\",null,6,12,500,\"#26715C\"]": {
+      "id": "9:3761",
+      "property": "标签#9:55"
+    },
+    "[\"badge\",\"amber\",84,26,\"#FCF2DE\",null,6,12,500,\"#A46114\"]": {
+      "id": "9:3828",
+      "property": "标签#9:56"
+    },
+    "[\"button\",\"secondary\",350,48,\"#FFFFFF\",\"#E3E9E2\",8,14,600,\"#23382F\"]": {
+      "id": "9:3851",
+      "property": "标签#9:57"
+    },
+    "[\"badge\",\"blue\",84,26,\"#ECF2F8\",null,6,12,500,\"#426A91\"]": {
+      "id": "9:3884",
+      "property": "标签#9:58"
+    }
+  },
+  "newScreens": {
+    "mobile-confirmed": "9:3732",
+    "mobile-repair": "9:3799",
+    "mobile-accept": "9:3855",
+    "mobile-done": "9:3912"
+  },
+  "links": [
+    {
+      "sourceId": "9:3739",
+      "sourceScreen": "mobile-confirmed",
+      "target": "mobile-home"
+    },
+    {
+      "sourceId": "9:3744",
+      "sourceScreen": "mobile-confirmed",
+      "target": "mobile-home"
+    },
+    {
+      "sourceId": "9:3748",
+      "sourceScreen": "mobile-confirmed",
+      "target": "mobile-expense"
+    },
+    {
+      "sourceId": "9:3752",
+      "sourceScreen": "mobile-confirmed",
+      "target": "mobile-repair"
+    },
+    {
+      "sourceId": "9:3756",
+      "sourceScreen": "mobile-confirmed",
+      "target": "mobile-room"
+    },
+    {
+      "sourceId": "9:3788",
+      "sourceScreen": "mobile-confirmed",
+      "target": "mobile-receipt"
+    },
+    {
+      "sourceId": "9:3797",
+      "sourceScreen": "mobile-confirmed",
+      "target": "mobile-payment"
+    },
+    {
+      "sourceId": "9:3806",
+      "sourceScreen": "mobile-repair",
+      "target": "mobile-home"
+    },
+    {
+      "sourceId": "9:3811",
+      "sourceScreen": "mobile-repair",
+      "target": "mobile-home"
+    },
+    {
+      "sourceId": "9:3815",
+      "sourceScreen": "mobile-repair",
+      "target": "mobile-expense"
+    },
+    {
+      "sourceId": "9:3819",
+      "sourceScreen": "mobile-repair",
+      "target": "mobile-repair"
+    },
+    {
+      "sourceId": "9:3823",
+      "sourceScreen": "mobile-repair",
+      "target": "mobile-room"
+    },
+    {
+      "sourceId": "9:3853",
+      "sourceScreen": "mobile-repair",
+      "target": "mobile-accept"
+    },
+    {
+      "sourceId": "9:3862",
+      "sourceScreen": "mobile-accept",
+      "target": "mobile-repair"
+    },
+    {
+      "sourceId": "9:3867",
+      "sourceScreen": "mobile-accept",
+      "target": "mobile-home"
+    },
+    {
+      "sourceId": "9:3871",
+      "sourceScreen": "mobile-accept",
+      "target": "mobile-expense"
+    },
+    {
+      "sourceId": "9:3875",
+      "sourceScreen": "mobile-accept",
+      "target": "mobile-repair"
+    },
+    {
+      "sourceId": "9:3879",
+      "sourceScreen": "mobile-accept",
+      "target": "mobile-room"
+    },
+    {
+      "sourceId": "9:3908",
+      "sourceScreen": "mobile-accept",
+      "target": "mobile-repair"
+    },
+    {
+      "sourceId": "9:3910",
+      "sourceScreen": "mobile-accept",
+      "target": "mobile-done"
+    },
+    {
+      "sourceId": "9:3919",
+      "sourceScreen": "mobile-done",
+      "target": "mobile-home"
+    },
+    {
+      "sourceId": "9:3924",
+      "sourceScreen": "mobile-done",
+      "target": "mobile-home"
+    },
+    {
+      "sourceId": "9:3928",
+      "sourceScreen": "mobile-done",
+      "target": "mobile-expense"
+    },
+    {
+      "sourceId": "9:3932",
+      "sourceScreen": "mobile-done",
+      "target": "mobile-repair"
+    },
+    {
+      "sourceId": "9:3936",
+      "sourceScreen": "mobile-done",
+      "target": "mobile-room"
+    },
+    {
+      "sourceId": "9:3946",
+      "sourceScreen": "mobile-done",
+      "target": "mobile-home"
+    }
+  ],
+  "evidence": [
+    {
+      "screen": "mobile-confirmed",
+      "id": "9:3732",
+      "width": 390,
+      "height": 844,
+      "textNodes": 26,
+      "instances": 6
+    },
+    {
+      "screen": "mobile-repair",
+      "id": "9:3799",
+      "width": 390,
+      "height": 844,
+      "textNodes": 19,
+      "instances": 2
+    },
+    {
+      "screen": "mobile-accept",
+      "id": "9:3855",
+      "width": 390,
+      "height": 844,
+      "textNodes": 16,
+      "instances": 3
+    },
+    {
+      "screen": "mobile-done",
+      "id": "9:3912",
+      "width": 390,
+      "height": 844,
+      "textNodes": 9,
+      "instances": 1
+    }
+  ]
+}

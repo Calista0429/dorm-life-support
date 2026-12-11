@@ -1,0 +1,142 @@
+{
+  "batches": [
+    {
+      "file": "batch-01.json",
+      "ids": [
+        "cover",
+        "system",
+        "states",
+        "login",
+        "join",
+        "overview"
+      ]
+    },
+    {
+      "file": "batch-02.json",
+      "ids": [
+        "expenses",
+        "expense-new",
+        "expense-created"
+      ]
+    },
+    {
+      "file": "batch-03.json",
+      "ids": [
+        "expense-detail",
+        "expense-confirmed"
+      ]
+    },
+    {
+      "file": "batch-04.json",
+      "ids": [
+        "expense-detail-repair",
+        "settlement",
+        "settlement-pending",
+        "purchases"
+      ]
+    },
+    {
+      "file": "batch-05.json",
+      "ids": [
+        "purchase-plan",
+        "purchase-detail",
+        "repairs"
+      ]
+    },
+    {
+      "file": "batch-06.json",
+      "ids": [
+        "repair-detail",
+        "repair-accept",
+        "repair-new"
+      ]
+    },
+    {
+      "file": "batch-07.json",
+      "ids": [
+        "repair-done",
+        "notifications",
+        "notification-read",
+        "reports"
+      ]
+    },
+    {
+      "file": "batch-08.json",
+      "ids": [
+        "report-export",
+        "export-ready",
+        "members",
+        "receipt"
+      ]
+    },
+    {
+      "file": "batch-09.json",
+      "ids": [
+        "expense-confirmed-repair",
+        "settlement-repair",
+        "settlement-pending-repair",
+        "reminder-saved",
+        "mobile-home"
+      ]
+    },
+    {
+      "file": "batch-10.json",
+      "ids": [
+        "mobile-expense",
+        "mobile-confirmed",
+        "mobile-repair",
+        "mobile-accept",
+        "mobile-done",
+        "mobile-payment",
+        "mobile-payment-pending",
+        "mobile-room",
+        "mobile-receipt"
+      ]
+    }
+  ],
+  "sourceScreenIds": [
+    "cover",
+    "system",
+    "states",
+    "login",
+    "join",
+    "overview",
+    "expenses",
+    "expense-new",
+    "expense-created",
+    "expense-detail",
+    "expense-confirmed",
+    "expense-detail-repair",
+    "settlement",
+    "settlement-pending",
+    "purchases",
+    "purchase-plan",
+    "purchase-detail",
+    "repairs",
+    "repair-detail",
+    "repair-accept",
+    "repair-new",
+    "repair-done",
+    "notifications",
+    "notification-read",
+    "reports",
+    "report-export",
+    "export-ready",
+    "members",
+    "receipt",
+    "expense-confirmed-repair",
+    "settlement-repair",
+    "settlement-pending-repair",
+    "reminder-saved",
+    "mobile-home",
+    "mobile-expense",
+    "mobile-confirmed",
+    "mobile-repair",
+    "mobile-accept",
+    "mobile-done",
+    "mobile-payment",
+    "mobile-payment-pending",
+    "mobile-room",
+    "mobile-receipt"
+  ]
+}

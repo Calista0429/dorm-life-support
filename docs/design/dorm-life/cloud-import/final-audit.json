@@ -1,0 +1,373 @@
+{
+  "fileName": "Document",
+  "pageName": "同舍 · 宿舍生活支持系统",
+  "screens": [
+    {
+      "key": "cover",
+      "id": "9:2",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 12,
+      "instanceCount": 3
+    },
+    {
+      "key": "system",
+      "id": "9:31",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 41,
+      "instanceCount": 7
+    },
+    {
+      "key": "states",
+      "id": "9:112",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 29,
+      "instanceCount": 9
+    },
+    {
+      "key": "login",
+      "id": "9:182",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 23,
+      "instanceCount": 2
+    },
+    {
+      "key": "join",
+      "id": "9:226",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 11,
+      "instanceCount": 1
+    },
+    {
+      "key": "overview",
+      "id": "9:251",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 75,
+      "instanceCount": 5
+    },
+    {
+      "key": "expenses",
+      "id": "9:408",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 83,
+      "instanceCount": 14
+    },
+    {
+      "key": "expense-new",
+      "id": "9:589",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 63,
+      "instanceCount": 2
+    },
+    {
+      "key": "expense-created",
+      "id": "9:744",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 31,
+      "instanceCount": 2
+    },
+    {
+      "key": "expense-detail",
+      "id": "9:830",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 68,
+      "instanceCount": 13
+    },
+    {
+      "key": "expense-confirmed",
+      "id": "9:983",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 68,
+      "instanceCount": 13
+    },
+    {
+      "key": "expense-detail-repair",
+      "id": "9:1128",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 68,
+      "instanceCount": 13
+    },
+    {
+      "key": "settlement",
+      "id": "9:1273",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 40,
+      "instanceCount": 2
+    },
+    {
+      "key": "settlement-pending",
+      "id": "9:1379",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 29,
+      "instanceCount": 2
+    },
+    {
+      "key": "purchases",
+      "id": "9:1459",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 48,
+      "instanceCount": 3
+    },
+    {
+      "key": "purchase-plan",
+      "id": "9:1570",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 55,
+      "instanceCount": 3
+    },
+    {
+      "key": "purchase-detail",
+      "id": "9:1694",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 54,
+      "instanceCount": 3
+    },
+    {
+      "key": "repairs",
+      "id": "9:1813",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 54,
+      "instanceCount": 9
+    },
+    {
+      "key": "repair-detail",
+      "id": "9:1963",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 58,
+      "instanceCount": 2
+    },
+    {
+      "key": "repair-accept",
+      "id": "9:2104",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 59,
+      "instanceCount": 4
+    },
+    {
+      "key": "repair-new",
+      "id": "9:2251",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 47,
+      "instanceCount": 2
+    },
+    {
+      "key": "repair-done",
+      "id": "9:2365",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 27,
+      "instanceCount": 1
+    },
+    {
+      "key": "notifications",
+      "id": "9:2441",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 50,
+      "instanceCount": 2
+    },
+    {
+      "key": "notification-read",
+      "id": "9:2565",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 27,
+      "instanceCount": 1
+    },
+    {
+      "key": "reports",
+      "id": "9:2640",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 77,
+      "instanceCount": 5
+    },
+    {
+      "key": "report-export",
+      "id": "9:2811",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 40,
+      "instanceCount": 2
+    },
+    {
+      "key": "export-ready",
+      "id": "9:2919",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 28,
+      "instanceCount": 2
+    },
+    {
+      "key": "members",
+      "id": "9:2998",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 51,
+      "instanceCount": 6
+    },
+    {
+      "key": "receipt",
+      "id": "9:3118",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 37,
+      "instanceCount": 1
+    },
+    {
+      "key": "expense-confirmed-repair",
+      "id": "9:3207",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 68,
+      "instanceCount": 13
+    },
+    {
+      "key": "settlement-repair",
+      "id": "9:3354",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 40,
+      "instanceCount": 2
+    },
+    {
+      "key": "settlement-pending-repair",
+      "id": "9:3458",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 29,
+      "instanceCount": 2
+    },
+    {
+      "key": "reminder-saved",
+      "id": "9:3536",
+      "width": 1440,
+      "height": 1000,
+      "textCount": 27,
+      "instanceCount": 1
+    },
+    {
+      "key": "mobile-home",
+      "id": "9:3611",
+      "width": 390,
+      "height": 844,
+      "textCount": 20,
+      "instanceCount": 0
+    },
+    {
+      "key": "mobile-expense",
+      "id": "9:3659",
+      "width": 390,
+      "height": 844,
+      "textCount": 26,
+      "instanceCount": 6
+    },
+    {
+      "key": "mobile-confirmed",
+      "id": "9:3732",
+      "width": 390,
+      "height": 844,
+      "textCount": 26,
+      "instanceCount": 6
+    },
+    {
+      "key": "mobile-repair",
+      "id": "9:3799",
+      "width": 390,
+      "height": 844,
+      "textCount": 19,
+      "instanceCount": 2
+    },
+    {
+      "key": "mobile-accept",
+      "id": "9:3855",
+      "width": 390,
+      "height": 844,
+      "textCount": 16,
+      "instanceCount": 3
+    },
+    {
+      "key": "mobile-done",
+      "id": "9:3912",
+      "width": 390,
+      "height": 844,
+      "textCount": 9,
+      "instanceCount": 1
+    },
+    {
+      "key": "mobile-payment",
+      "id": "9:3948",
+      "width": 390,
+      "height": 844,
+      "textCount": 17,
+      "instanceCount": 1
+    },
+    {
+      "key": "mobile-payment-pending",
+      "id": "9:4004",
+      "width": 390,
+      "height": 844,
+      "textCount": 10,
+      "instanceCount": 2
+    },
+    {
+      "key": "mobile-room",
+      "id": "9:4043",
+      "width": 390,
+      "height": 844,
+      "textCount": 19,
+      "instanceCount": 0
+    },
+    {
+      "key": "mobile-receipt",
+      "id": "9:4092",
+      "width": 390,
+      "height": 844,
+      "textCount": 14,
+      "instanceCount": 1
+    }
+  ],
+  "missingFonts": [],
+  "invalidSizes": [],
+  "fonts": [
+    "Noto Sans SC"
+  ],
+  "componentCount": 60,
+  "autoLayoutComponents": 60,
+  "variables": 73,
+  "textStyles": 45,
+  "flows": [
+    {
+      "nodeId": "9:251",
+      "name": "桌面 · 宿舍概览"
+    },
+    {
+      "nodeId": "9:3611",
+      "name": "手机 · 关键流程"
+    },
+    {
+      "nodeId": "9:2",
+      "name": "设计说明与规范"
+    }
+  ]
+}

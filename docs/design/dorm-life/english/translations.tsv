@@ -1,0 +1,564 @@
+0	Tongshe
+1	Better living, together
+2	Dorm Life Support System
+3	Shared expenses. Clear progress. Better living.
+4	Desktop workspace + key mobile flows
+5	Expense sharing / Group purchases / Repairs / Monthly reports
+6	Editable layouts · Shared components · Key states · Click-through flows
+7	Explore desktop
+8	Explore mobile
+9	View design system
+10	dorm-life-support  /  Design v1.0 · English  /  Dec 2026
+11	A clear, calm and trustworthy interface
+12	Desktop 1440 × 1000 / Mobile 390 × 844 / 4 px spacing grid / English edition
+13	Semantic colors
+14	Room navigation
+16	Primary action
+18	Primary text
+20	Secondary text
+22	Pending
+24	Error feedback
+26	Canvas
+28	Borders
+30	Type & numbers
+31	Every detail, clearly presented
+33	Body 14 / 21 · Your share is confirmed
+34	Caption 12 / 18 · Room members only
+35	Noto Sans SC · Amounts always use 2 decimal places
+36	Actions & states
+37	Add expense
+38	Cancel
+39	Submitting…
+40	Settled
+41	Pending
+42	In progress
+43	Failed
+44	Expense name
+45	December electricity
+46	Layout & constraints
+47	Desktop: 224 px sidebar / 76 px header / 32 px margins / 24 px panel gaps
+48	42 px controls; mobile touch targets ≥ 44 px. Right-align amounts; pair status colors with labels.
+49	View edge cases
+50	A clear next step, in every state
+51	Product behavior · Status messages · Recovery actions
+52	Room access denied
+53	You are no longer in this room.\nRecords remain, but access has ended.
+54	Switch room
+55	Session expired
+56	Sign in again to continue.\nUnsaved input can stay in a local draft.
+57	Sign in again
+58	No shared expenses yet
+59	Add your first expense and invite\nroommates to confirm their shares.
+60	Add first expense
+61	Shares do not add up
+62	Allocated ¥99.99 of ¥100.00.\nAdjust the remaining ¥0.01 to continue.
+63	Adjust shares
+64	Receipt upload failed
+65	File exceeds 10 MB.\nCompress it or choose another image.
+66	Choose receipt
+67	Expense updated
+68	The amount or members have changed.\nReview the latest version and confirm.
+69	View latest expense
+70	Live connection lost
+71	Showing progress as of 10:32.\nReconnecting; you can also refresh.
+72	Refresh progress
+73	Reminder already sent
+74	One reminder per item every 24 hours.\nNext available: Dec 11 at 09:00.
+75	Back to notifications
+76	Submission incomplete
+77	Network error. Nothing was saved.\nYour input is kept; you can retry safely.
+78	Retry submission
+79	One room.\nBetter living, together.
+80	Keep track of shared costs and repairs.\nLess admin. More time for life.
+81	Qinghe Residence
+83	L
+84	Z
+85	C
+86	X
+87	Everyday life, shared by four
+88	Tongshe · Dorm Life Support
+89	Welcome back to Tongshe
+90	Sign in to your shared living space.
+91	Account
+92	Phone number or student ID
+93	Password
+94	Enter password
+95	Forgot password?
+96	Sign in to your room
+97	Your room membership will be verified.
+98	New here?
+99	Join with an invite code
+100	Join your room
+101	Enter a roommate's invite code and check the room details.
+102	Invite code
+104	Qinghe Residence · Building 3, Room 602
+105	Admin: Lin Xiao   ·   3 current members
+106	Join to view this room's shared expenses and repairs.\nPast expenses are only due if you were assigned a share.
+107	Join Room 602
+108	Back to sign in
+109	Qinghe · Building 3
+110	Room 602
+111	Overview
+112	Expenses
+113	Shared purchases
+114	Repairs
+115	Monthly reports
+116	Room & members
+117	Notifications
+119	Room 602 members only
+120	Lin Xiao
+121	Room admin
+122	My room
+124	Synced
+125	Good morning, Lin Xiao
+126	Thursday, Dec 10. You have 2 expense shares to confirm.
+127	Tongshe  /  Qinghe Residence · Building 3, Room 602
+128	December 2026 · Sample data
+129	Room 602 · December expenses
+130	4 shared expenses   /   My share ¥312.15
+131	View this month's expenses
+132	Settled ¥50.00
+133	To pay ¥262.15
+134	Start with today's tasks
+135	Electricity share pending
+136	Your share ¥62.15
+137	Balcony tap repair in progress
+138	View latest progress
+139	Every expense, accounted for
+140	All expenses
+141	Expense
+142	Total / my share
+143	Status
+144	Paid by Zhou Yu · Dec 9
+146	My share ¥62.15
+147	2/4 confirmed
+148	Common area repairs
+149	Paid by Zhou Yu · Dec 8
+151	My share ¥200.00
+152	3/4 confirmed
+153	Shared cleaning supplies
+154	Bought by Chen Yi · Dec 6
+156	Settled ¥26.00
+157	December water
+158	Paid by Xu Ning · Dec 2
+160	Settled ¥24.00
+161	Roommate activity
+163	Repair progress updated
+164	Tap valve replaced. Testing for leaks.
+166	Zhou Yu added the electricity bill
+167	Total ¥248.60. Please confirm your share.
+168	Yesterday
+169	Chen Yi completed a purchase
+170	Cleaning supplies received and settled.
+171	Receipts for every expense. A record of every share.
+172	Export details
+173	Shared spending this month
+174	4 expenses · ¥312.15 per person
+175	To confirm
+176	2 items
+177	Electricity and common area repairs
+178	My outstanding balance
+180	Confirm your share, then record payment
+181	To confirm · 2
+182	Unsettled
+184	December 2026
+185	Search expenses
+186	Expense / recorded by
+187	Category
+188	Total
+189	My share
+190	Confirmation
+191	Payment
+192	E-202612-004 · Zhou Yu
+193	Utilities
+195	Unpaid
+196	View
+197	E-202612-003 · Zhou Yu
+198	Repairs
+200	E-202612-002 · Chen Yi
+201	Supplies
+203	All confirmed
+204	E-202612-001 · Xu Ning
+206	4 expenses
+208	Next
+209	Add a shared expense
+210	Check the total and members before requesting confirmation.
+211	Back to expenses
+212	Expense details
+213	Expense name *
+214	Shared kitchen supplies
+215	Total amount (CNY) *
+217	Category *
+218	Paid by *
+219	Lin Xiao (me)
+220	Expense date *
+222	Receipt
+223	shopping-receipt.jpg
+224	Uploaded · 1.2 MB · Room members only
+225	Note (optional)
+226	Dish soap, food bags and kitchen towels.
+227	JPG, PNG or PDF. Up to 10 MB per file.
+228	A fair share, clearly shown
+229	Split equally
+230	Custom amounts
+231	Members sharing this expense
+233	Zhou Yu
+235	Chen Yi
+236	Xu Ning
+237	Not included
+238	Rounding adjustment of ¥0.01 assigned to Lin Xiao.
+239	Allocated total
+241	3 members selected. Shares match the total.
+242	Request confirmation
+243	Confirmation requested
+244	Expense recorded. Each participant will receive one notification.
+245	Lin Xiao ¥33.34    Zhou Yu ¥33.33    Chen Yi ¥33.33
+246	Allocated total ¥100.00 matches the expense.
+247	Participants notified. Once everyone confirms, record and verify payments.
+248	View expenses
+249	Expense E-202612-004   ·   Room 602 members only
+250	Total expense
+251	Paid by Zhou Yu    ·    Dec 9    ·    Split equally among 4
+252	Member shares
+253	Confirmation approves your share. Payments are tracked separately.
+254	Member
+255	Share due
+256	Share confirmation
+257	Zhou Yu · Paid upfront
+258	Confirmed
+259	Paid upfront
+260	Check the receipt and amount. Contact the recorder with any concerns.
+261	Confirm my ¥62.15 share
+262	Raise a concern
+263	Qinghe electricity bill
+264	Room: Building 3, 602
+265	Amount due
+266	View original receipt
+267	Activity log
+269	Zhou Yu added this expense
+271	Chen Yi confirmed their share
+273	Pending members reminded
+274	Reminded today · Available tomorrow
+275	Share confirmed. Record your payment after transferring the money.
+276	Record payment
+277	Just now
+278	Lin Xiao confirmed their share
+279	Expense E-202612-003   ·   Room 602 members only
+280	Paid by Zhou Yu    ·    Dec 8    ·    Split equally among 4
+281	Confirm my ¥200.00 share
+282	Repair service receipt
+285	Record an external payment
+286	The recipient must verify receipt before your share is marked as settled.
+287	Back to expense
+288	December electricity · My share
+289	Pay Zhou Yu externally first, then record it here. Tongshe does not transfer funds.
+290	Recipient
+291	Amount paid (CNY)
+293	Payment time
+295	Payment method
+296	WeChat transfer (external)
+297	Payment receipt
+298	transfer-receipt.png · Uploaded
+299	I have paid and checked the amount and recipient.
+300	Submit payment record
+301	Payment record submitted
+302	Waiting for Zhou Yu to verify receipt. This share is not yet settled.
+303	¥62.15 · Awaiting receipt confirmation
+304	Once Zhou Yu verifies receipt, the updated status will be shared with your room.
+305	Awaiting verification
+306	Back to expenses
+307	View notifications
+308	Plan purchases together, then reconcile the actual costs.
+309	New shopping list
+310	Stock up together this weekend
+311	1 list collecting requests. Link completed purchases to expenses to avoid duplicates.
+312	All lists
+313	Open · 1
+314	Completed · 1
+315	Collecting
+316	Weekend essentials
+317	Closes Dec 12 at 18:00
+318	Kitchen towels × 2
+320	Laundry detergent × 1
+322	Trash bags × 3
+324	View list · 3 items
+325	Budget ¥95.00
+326	Completed
+327	Chen Yi · Completed Dec 6
+328	3 items purchased · Total paid
+329	Linked to E-202612-002 · All shares settled
+330	View purchase & receipt
+331	Collecting requests · Closes Dec 12 at 18:00 · Lead: Lin Xiao
+332	Back to purchases
+333	What does everyone need?
+334	Item
+335	Qty
+336	Estimated cost
+337	Requested by
+338	Kitchen towels
+339	2 packs
+340	Laundry detergent
+341	1 bottle
+342	Trash bags
+343	3 rolls
+344	Add an item
+345	Estimated total ¥95.00. Shares will use the actual purchase amount.
+346	Adjust quantities before buying. Confirm the actual cost after purchase.
+347	Who's buying?
+348	Purchase lead
+349	Estimated total
+351	Members: Lin Xiao, Zhou Yu, Chen Yi, Xu Ning
+352	Unpurchased lists do not affect expenses.
+353	Mark bought & add expense
+354	Next: add the actual cost and receipt.
+355	Purchase P-202612-001 · Lead: Chen Yi · Completed Dec 6
+356	Purchase breakdown
+357	Unit price
+358	Paid
+359	Dish soap
+360	2 bottles
+362	Toilet paper
+364	2 rolls
+367	Total paid
+368	Expense already linked. Repeating this action will not create another bill.
+369	Expense E-202612-002  /  4 equal shares of ¥26.00
+370	All settled
+371	Purchase receipt
+372	cleaning-supplies.jpg
+373	View original receipt
+374	Linked expense
+376	Created Dec 6 at 20:15.\nAll shares confirmed and settled.
+377	Keep everyone informed about what needs fixing and what's next.
+378	Report an issue
+379	Room 602 repairs synced · Last updated 10:32
+380	Submitted
+381	Review due
+382	Desk lamp not working
+383	Today 08:20 · Reported by Lin Xiao
+384	Room 602 · All members can view
+385	Leaking balcony tap
+386	Updated 10:32 · Due today
+387	AC filter cleaning
+388	Yesterday 16:40 · Awaiting review
+389	Shared lighting replacement
+390	Completed Dec 8 · Expense linked
+391	“Valve replaced. Testing for leaks.”
+392	W
+393	Wang · Repair technician
+394	Check that it works before accepting.
+395	Ticket R-202612-003   ·   Qinghe · Building 3, Room 602
+396	Back to board
+397	Wang is working on it
+398	Due today by 18:00 · Updated 10:32
+399	Submitted
+400	Accepted
+401	Progress updates
+402	Today 10:32
+403	Wang · Progress update
+404	Valve replaced. Leak testing is underway.
+405	Today 09:20
+406	Wang · Repair started
+407	Inspection complete. The valve needs replacing.
+408	Yesterday 20:14
+409	Zhou Yu · Issue reported
+410	Tap keeps dripping when closed. Photo uploaded.
+411	Progress is shared live with Room 602.
+412	Site record
+413	Leak location · Photo illustration
+414	Ticket details
+415	Location
+416	Balcony / Tap
+417	Reported by
+418	Assigned to
+419	Wang
+420	Priority
+421	Normal
+422	None
+423	Record and confirm repair costs separately.
+424	Ticket R-202612-002   ·   Qinghe · Building 3, Room 602
+425	Repair done. Ready for review.
+426	The ticket closes once you confirm it works.
+427	Yesterday 16:40
+428	Wang · Work completed
+429	Filter cleaned and tested. Please check cooling and airflow.
+430	Yesterday 14:20
+431	Filter removed and ready for cleaning.
+432	Dec 8, 18:10
+433	Lin Xiao · Issue reported
+434	Weak AC airflow. Filter cleaning recommended.
+435	Accept repair
+436	Still an issue · Reopen
+437	Clean filter · Photo illustration
+438	Common area / AC
+439	Report a repair issue
+440	Describe the issue and add photos so roommates can follow progress.
+441	Issue title *
+442	Location *
+443	Room 602 / Shared study area
+444	Issue type *
+445	Electrical & lighting
+446	Description *
+447	Lamp does not turn on. Tried another socket.
+448	Photos
+449	Upload up to 6 photos, 10 MB each
+450	Preferred visit time
+451	Weekdays after 18:00
+452	Urgency
+453	Urgent
+454	Normal: partial disruption; schedule a visit.\nUrgent: active leaks, power loss or similar issues.
+455	Progress notifications
+456	Notify me when accepted, started or ready for review.
+457	Visible to all Room 602 members
+458	Technicians can only view assigned tickets.
+459	For immediate danger, contact the dorm\nmanager or campus emergency services first.
+460	Repair complete
+461	AC filter cleaning accepted. Room progress is up to date.
+462	One less thing to worry about.
+463	Ticket R-202612-002 is closed. Its history stays in your room.
+464	Back to repair board
+465	Your pending tasks and the latest updates from your room.
+466	Mark all as read
+467	All
+468	Unread · 3
+469	Confirm December electricity
+470	Zhou Yu recorded ¥248.60. Your share is ¥62.15.
+471	Today 09:10
+472	Balcony tap repair updated
+473	Wang: Valve replaced. Testing for leaks.
+474	AC cleaning ready for review
+475	Work is complete. Check that the AC works.
+476	Cleaning supplies purchased
+477	Total ¥104.00. Linked expense is settled.
+479	Reminder settings
+480	One reminder is enough
+481	No duplicate alerts for the same item.\nPending tasks follow the room's reminder rules.
+482	Automatic reminder time
+483	Daily at 09:00
+484	Interval for the same item
+485	24 hours
+486	Quiet hours
+487	22:00–08:00 next day
+488	Save reminder settings
+489	Only the room admin can change these rules.
+490	Notifications marked as read
+491	Reading does not complete a task. Continue from Expenses or Repairs.
+492	Unread badges cleared
+493	Share confirmation, payment checks and repair reviews keep their own status.
+494	December, by the numbers
+495	Period: Dec 1–10, 2026 · Qinghe Residence, Building 3, Room 602
+496	Export Excel
+497	Shared spending
+498	4 expenses this month
+499	Share per person
+501	4 members · All expenses split equally
+502	Settled expenses
+503	2 of 4
+504	Water and cleaning supplies settled
+505	Where the money goes
+507	Shopping budgets are excluded from spending.
+508	Cumulative spending this month
+516	Member share summary
+517	Settled shares
+518	Outstanding shares
+520	2 to confirm
+521	1 to confirm
+522	Export room report
+523	Exports follow current room permissions so roommates can reconcile records.
+524	Back to reports
+525	Choose what to export
+526	Room
+527	Start date
+529	End date
+530	Expense details
+531	Name, category, total, recorder and date
+532	Each member's share, confirmation and payment status
+533	Repair summary
+534	Ticket status, dates and linked expenses
+535	Excel (.xlsx) · Receipt filenames only; no permanent public links.
+536	Generate & download Excel
+537	Your report is ready
+538	Generated for this room and date range. Ready to review or archive.
+539	602_Dec2026_ExpenseReport.xlsx
+540	Expenses, member shares and repairs · Generated Dec 10, 2026 at 11:40
+541	Generated
+542	Back to monthly reports
+543	We live in Room 602
+544	Qinghe Residence · Building 3 · Shared expenses and repairs for your room.
+545	Invite a roommate
+546	4 members   ·   Admin: Lin Xiao   ·   Room time zone: Asia/Shanghai
+547	Your role determines available actions. Data always belongs to the current room.
+548	Your roommates
+549	Manage members, rules and room records
+550	Add expenses, confirm shares and manage repairs
+551	Room member
+552	Room access
+553	Only members of this room\ncan view shared expenses.
+554	Technicians see assigned tickets only,\nnot member accounts or payment receipts.
+555	Leaving the room ends access.\nPast shares and confirmations are kept.
+556	View access denied example
+557	Sample receipt · File preview layout only.
+558	December 2026 / Building 3, Room 602
+559	Room billed
+560	Building 3, Room 602
+561	Total due
+562	Paid by
+563	Payment date
+565	Sample only · Not a real payment receipt
+566	Room membership is required. Download links expire shortly.
+567	All confirmed
+568	Common area repairs · My share
+570	¥200.00 · Awaiting receipt confirmation
+571	Reminder settings saved
+572	New rules apply to future reminders. Existing notifications will not be resent.
+573	Reminder rules saved
+574	Daily at 09:00, at least 24 hours per item. Quiet hours: 22:00–08:00 next day.
+576	Tongshe · 602
+577	Home
+578	Profile
+579	You have 2 expense shares to confirm.
+580	December · My share
+581	To pay ¥262.15
+582	Needs your attention
+583	Review & confirm
+584	Tap repair in progress
+585	View progress
+586	Qinghe · Building 3, Room 602 members only
+587	Your turn
+588	Total ¥248.60 · 4 equal shares · Paid by Zhou Yu
+589	electricity-bill.jpg
+590	View receipt
+591	Confirming a share does not mean it is paid.
+592	Confirm my share
+593	Share confirmed. Payment is still outstanding.
+594	Wang · Due today by 18:00
+595	10:32 · Progress synced
+596	Valve replaced.\nLeak testing is underway.
+597	Repair timeline
+598	Valve replaced; testing started
+599	Wang started the repair
+600	Zhou Yu reported the issue
+601	View repair for review
+602	Wang has finished. Please review the work.
+603	Check before accepting
+604	AC turns on normally
+605	Airflow and cooling are restored
+606	Work area is clean
+607	Accept to close the ticket and notify roommates.
+608	Repair accepted
+609	AC filter cleaning is complete.\nHistory is shared with Room 602.
+610	Back to room home
+611	Pay Zhou Yu
+612	Transfer the money first, then record it here.
+613	Payment receipt
+614	I have paid and checked the recipient and amount.
+615	Submit for verification
+616	Payment record
+617	Waiting for Zhou Yu to verify
+618	Your ¥62.15 payment record is submitted.\nIt is settled only after receipt is verified.
+619	My room
+620	4 members · Admin: Lin Xiao
+621	Roommates
+622	Room membership controls your access to data.
+623	Electricity receipt
+624	Paid by: Zhou Yu\nPayment date: 2026-12-09
+625	Room members can access this receipt.

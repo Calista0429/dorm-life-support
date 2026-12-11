@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {ROOT} from './build.mjs';
+const data=JSON.parse(fs.readFileSync(path.join(ROOT,'design-data.json'),'utf8'));
+const runtime=fs.readFileSync(path.join(ROOT,'source/figma-runtime.js'),'utf8');
+fs.writeFileSync(path.join(ROOT,'figma-plugin/code.js'),'const DATA = '+JSON.stringify(data)+';\n'+runtime);
+const manifestPath=path.join(ROOT,'figma-plugin/manifest.json');
+const previous=fs.existsSync(manifestPath)?JSON.parse(fs.readFileSync(manifestPath,'utf8')):{};
+fs.writeFileSync(manifestPath,JSON.stringify({name:'同舍 · 宿舍生活支持系统设计稿',...(previous.id?{id:previous.id}:{}),api:'1.0.0',main:'code.js',editorType:['figma'],documentAccess:'dynamic-page',networkAccess:{allowedDomains:['none']}},null,2));
+console.log('Figma importer packaged. Add your Figma-issued development plugin ID to manifest.json when required.');

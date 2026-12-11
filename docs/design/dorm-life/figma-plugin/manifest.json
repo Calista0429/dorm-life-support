@@ -1,0 +1,14 @@
+{
+  "name": "同舍 · 宿舍生活支持系统设计稿",
+  "api": "1.0.0",
+  "main": "code.js",
+  "editorType": [
+    "figma"
+  ],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": [
+      "none"
+    ]
+  }
+}
