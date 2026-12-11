@@ -28,3 +28,6 @@ nginx-1.20.2/
 
 # Duplicate of docs/design/dorm-life
 docs/design/Tongshe-Figma-Design.zip
+
+# Local agent scratch (SDD ledgers, briefs)
+.superpowers/
