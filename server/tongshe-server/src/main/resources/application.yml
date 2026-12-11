@@ -1,0 +1,40 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: tongshe
+  datasource:
+    url: ${TONGSHE_DB_URL:jdbc:mysql://localhost:3306/tongshe?serverTimezone=UTC}
+    username: ${TONGSHE_DB_USERNAME}
+    password: ${TONGSHE_DB_PASSWORD}
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+tongshe:
+  jwt:
+    # HMAC secret, at least 32 bytes. No default: the app must not run with a guessable secret.
+    secret: ${TONGSHE_JWT_SECRET}
+    ttl: 7d
+  cors:
+    allowed-origins: ${TONGSHE_CORS_ORIGINS:http://localhost:5173}
+  storage:
+    # Blank endpoint = AWS S3. Set it (e.g. http://localhost:9000) for MinIO.
+    endpoint: ${TONGSHE_STORAGE_ENDPOINT:}
+    access-key: ${TONGSHE_STORAGE_ACCESS_KEY:}
+    secret-key: ${TONGSHE_STORAGE_SECRET_KEY:}
+    bucket: ${TONGSHE_STORAGE_BUCKET:tongshe-receipts}
+    region: ${TONGSHE_STORAGE_REGION:us-east-1}
+  bootstrap:
+    # Creates the first admin and room when the user table is empty. Blank values count as missing.
+    enabled: ${TONGSHE_BOOTSTRAP_ENABLED:true}
+    admin-name: ${TONGSHE_BOOTSTRAP_ADMIN_NAME:}
+    admin-account: ${TONGSHE_BOOTSTRAP_ADMIN_ACCOUNT:}
+    admin-password: ${TONGSHE_BOOTSTRAP_ADMIN_PASSWORD:}
+    apartment: ${TONGSHE_BOOTSTRAP_APARTMENT:}
+    building: ${TONGSHE_BOOTSTRAP_BUILDING:}
+    room-no: ${TONGSHE_BOOTSTRAP_ROOM_NO:}
+    timezone: ${TONGSHE_BOOTSTRAP_TIMEZONE:Asia/Shanghai}

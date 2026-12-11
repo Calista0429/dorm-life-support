@@ -1,5 +1,4 @@
 # Sensitive config — never commit
-sky-take-out/sky-server/src/main/resources/application-dev.yml
 **/application-dev.yml
 .env
 .env.*
@@ -20,14 +19,6 @@ sky-take-out/sky-server/src/main/resources/application-dev.yml
 **/target/
 **/node_modules/
 **/dist/
-
-# Legacy takeout clients — to be replaced by the React app (phase 1 removes them)
-project-rjwm-admin-vue-ts/
-mp-weixin/
-nginx-1.20.2/
-
-# Duplicate of docs/design/dorm-life
-docs/design/Tongshe-Figma-Design.zip
 
 # Local agent scratch (SDD ledgers, briefs)
 .superpowers/

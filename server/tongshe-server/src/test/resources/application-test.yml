@@ -1,0 +1,5 @@
+tongshe:
+  jwt:
+    secret: tongshe-test-secret-0123456789abcdef0123456789
+  bootstrap:
+    enabled: false

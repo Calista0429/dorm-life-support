@@ -1,0 +1,17 @@
+# Local development services for the Tongshe backend. Start with `docker compose up -d`.
+# Credentials match server/tongshe-server/src/main/resources/application-dev.yml.example.
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: tongshe
+      MYSQL_USER: tongshe
+      MYSQL_PASSWORD: tongshe-dev-password
+      MYSQL_ROOT_PASSWORD: tongshe-dev-root
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+volumes:
+  mysql-data:
