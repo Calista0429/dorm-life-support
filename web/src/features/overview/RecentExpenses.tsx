@@ -8,7 +8,8 @@ const cols = 'grid grid-cols-[261px_214px_1fr] gap-x-6 px-5'
 
 function shareLine(e: ExpenseListItemVO): string {
   if (e.myShare === null) return '—'
-  return `${e.myPaymentStatus === 'SETTLED' ? 'Settled' : 'My share'} ${formatMoney(e.myShare)}`
+  const label = e.myPaymentStatus === 'SETTLED' ? 'Settled' : e.myPaymentStatus === 'ADVANCED' ? 'Paid upfront' : 'My share'
+  return `${label} ${formatMoney(e.myShare)}`
 }
 
 /** Latest five expenses with my share and status (Figma 16:476). */

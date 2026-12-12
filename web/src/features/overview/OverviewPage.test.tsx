@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -149,13 +149,41 @@ describe('OverviewPage', () => {
     expect(screen.getByRole('status', { name: 'Loading overview' })).toBeInTheDocument()
   })
 
-  it('shows a retry card on error and recovers', async () => {
-    server.use(http.get('*/api/rooms/1/overview', () => fail(500, 'INTERNAL', 'boom')))
+  it('shows a read-failure card on load error and Try again refetches', async () => {
+    let calls = 0
+    server.use(
+      http.get('*/api/rooms/1/overview', () => {
+        calls++
+        return fail(500, 'INTERNAL', 'boom')
+      }),
+    )
     renderApp(<OverviewPage />)
-    const retry = await screen.findByRole('button', { name: 'Retry submission' }, { timeout: 5000 })
+    expect(await screen.findByRole('heading', { name: "Couldn't load this page" }, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByText('Submission incomplete')).not.toBeInTheDocument()
+    const before = calls
     server.resetHandlers()
     vi.useRealTimers()
-    await userEvent.click(retry)
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
+    expect(calls).toBeGreaterThan(before - 1)
+  })
+
+  it('keeps the cached overview visible when a background refetch fails', async () => {
+    const { queryClient } = renderApp(<OverviewPage />)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Good morning, Lin Xiao' })).toBeInTheDocument()
+    server.use(http.get('*/api/rooms/1/overview', () => fail(500, 'INTERNAL', 'boom')))
+    await queryClient.refetchQueries({ queryKey: ['room', 1, 'overview'] }).catch(() => {})
+    await vi.waitFor(() => expect(queryClient.getQueryState(['room', 1, 'overview'])?.status).toBe('error'))
+    await act(async () => {}) // let the error state render
+    expect(screen.getByRole('heading', { level: 1, name: 'Good morning, Lin Xiao' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: "Couldn't load this page" })).not.toBeInTheDocument()
+  })
+
+  it('reads "Paid upfront" on the share line when I paid the expense myself', async () => {
+    const [first, ...rest] = overview.recentExpenses
+    serve({ ...overview, recentExpenses: [{ ...first, myPaymentStatus: 'ADVANCED', myShare: '24.00' }, ...rest] })
+    renderApp(<OverviewPage />)
+    const rows = within(await screen.findByRole('list', { name: 'Recent expenses' })).getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('Paid upfront ¥ 24.00')
   })
 })

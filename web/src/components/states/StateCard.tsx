@@ -68,6 +68,13 @@ export const statePresets = {
     action: 'Retry submission',
     variant: 'secondary',
   },
+  loadFailed: {
+    icon: refreshRedIcon,
+    title: "Couldn't load this page",
+    lines: ['Your data is safe.', 'Check your connection and try again.'],
+    action: 'Try again',
+    variant: 'secondary',
+  },
 } as const satisfies Record<string, Preset>
 
 export type StatePreset = keyof typeof statePresets

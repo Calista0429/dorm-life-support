@@ -38,7 +38,7 @@ export function OverviewPage() {
   const { data: room } = useRoom(roomId)
   const { data, dataUpdatedAt, isError, refetch } = useOverview(roomId)
 
-  if (isError) return <StateCard preset="submitFailed" onAction={() => void refetch()} />
+  if (isError && !data) return <StateCard preset="loadFailed" onAction={() => void refetch()} />
   if (!data || !room) return <Skeleton />
 
   const now = new Date(dataUpdatedAt) // the moment this data was fetched; refreshes on refetch

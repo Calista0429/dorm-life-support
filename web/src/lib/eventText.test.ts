@@ -73,4 +73,11 @@ describe('eventText', () => {
   it('falls back for an unknown type', () => {
     expect(eventText({ type: 'SOMETHING_NEW', actorName: 'Zhou Yu', payload: {} }).title).toBe('Zhou Yu updated an expense')
   })
+
+  it('tolerates a null or undefined payload', () => {
+    for (const payload of [null, undefined] as unknown as Record<string, unknown>[]) {
+      expect(eventText({ type: 'CREATED', actorName: 'Zhou Yu', payload }).detail).toBe('Please confirm your share.')
+      expect(eventText({ type: 'DISPUTED', actorName: 'Zhou Yu', payload }).detail).toBe('Reason: none given')
+    }
+  })
 })

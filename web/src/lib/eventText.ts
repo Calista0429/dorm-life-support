@@ -20,7 +20,8 @@ const money = (v: unknown) => {
 }
 
 /** One voice for every event list (Overview feed, expense timeline): a headline and a supporting line. */
-export function eventText({ type, actorName: who, expenseTitle, payload }: EventLike): { title: string; detail: string } {
+export function eventText({ type, actorName: who, expenseTitle, payload: rawPayload }: EventLike): { title: string; detail: string } {
+  const payload = rawPayload ?? {}
   const the = expenseTitle ? `the ${expenseTitle} expense` : 'this expense'
   const amount = money(payload.amount)
   const reason = `Reason: ${text(payload.reason) ?? 'none given'}`
