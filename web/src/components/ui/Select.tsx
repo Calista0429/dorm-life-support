@@ -1,5 +1,6 @@
 import * as RadixSelect from '@radix-ui/react-select'
 import { Check, ChevronDown } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { controlClass } from './Input'
 import { cx } from './cx'
 
@@ -14,6 +15,8 @@ export function Select({
   invalid,
   'aria-describedby': describedBy,
   'aria-label': ariaLabel,
+  disabled,
+  icon,
 }: {
   value: string
   onValueChange: (value: string) => void
@@ -23,9 +26,12 @@ export function Select({
   invalid?: boolean
   'aria-describedby'?: string
   'aria-label'?: string
+  disabled?: boolean
+  /** Replaces the trailing chevron (e.g. a calendar glyph). */
+  icon?: ReactNode
 }) {
   return (
-    <RadixSelect.Root value={value} onValueChange={onValueChange}>
+    <RadixSelect.Root value={value} onValueChange={onValueChange} disabled={disabled}>
       <RadixSelect.Trigger
         id={id}
         aria-label={ariaLabel}
@@ -35,7 +41,7 @@ export function Select({
       >
         <RadixSelect.Value placeholder={placeholder} />
         <RadixSelect.Icon>
-          <ChevronDown size={18} className="text-muted" aria-hidden />
+          {icon ?? <ChevronDown size={18} className="text-muted" aria-hidden />}
         </RadixSelect.Icon>
       </RadixSelect.Trigger>
       <RadixSelect.Portal>

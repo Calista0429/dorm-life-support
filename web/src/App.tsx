@@ -9,6 +9,7 @@ import { AppShell } from './components/layout/AppShell'
 import { ToastProvider } from './components/ui/Toast'
 import { JoinPage } from './features/auth/JoinPage'
 import { LoginPage } from './features/auth/LoginPage'
+import { LedgerPage } from './features/expenses/LedgerPage'
 import { OverviewPage } from './features/overview/OverviewPage'
 
 const queryClient = createQueryClient()
@@ -42,6 +43,7 @@ export default function App() {
               <Route element={<RequireAuth />}>
                 <Route path="/rooms/:roomId" element={<AppShell />}>
                   <Route index element={<OverviewPage />} />
+                  <Route path="expenses" element={<LedgerPage />} />
                   <Route path="*" element={<PagePlaceholder />} />
                 </Route>
               </Route>
