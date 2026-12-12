@@ -302,32 +302,15 @@ describe('receipt card', () => {
     await waitFor(() => expect(screen.getByRole('img', { name: 'Receipt electricity-bill.jpg' })).toHaveAttribute('src', 'https://files.example.test/receipt.jpg?sig=fresh'))
   })
 
-  it('View original receipt opens a window synchronously then points it at a fresh url', async () => {
-    const fake = { location: { href: '' }, opener: 'x', close: vi.fn() }
-    const open = vi.spyOn(window, 'open').mockReturnValue(fake as unknown as Window)
+  it('View original receipt links to the in-app viewer', async () => {
     renderDetail(6)
-    await userEvent.click(await screen.findByRole('button', { name: 'View original receipt' }))
-    expect(open).toHaveBeenCalledWith('', '_blank')
-    await waitFor(() => expect(fake.location.href).toBe('https://files.example.test/receipt.jpg?sig=fresh'))
-    expect(fake.opener).toBeNull()
-    expect(fake.close).not.toHaveBeenCalled()
-  })
-
-  it('closes the window and toasts when the fetch fails', async () => {
-    const fake = { location: { href: '' }, opener: 'x', close: vi.fn() }
-    vi.spyOn(window, 'open').mockReturnValue(fake as unknown as Window)
-    renderDetail(6)
-    await screen.findByText('electricity-bill.jpg')
-    server.use(http.get('*/api/rooms/1/attachments/55', () => fail(500, 'INTERNAL', 'x')))
-    await userEvent.click(screen.getByRole('button', { name: 'View original receipt' }))
-    await waitFor(() => expect(fake.close).toHaveBeenCalled())
-    expect(await screen.findByText("Couldn't open the receipt")).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'View original receipt' })).toHaveAttribute('href', '/rooms/1/attachments/55')
   })
 
   it('says so when there is no receipt', async () => {
     renderDetail(1)
     expect(await screen.findByText('No receipt attached.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'View original receipt' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'View original receipt' })).not.toBeInTheDocument()
   })
 })
 

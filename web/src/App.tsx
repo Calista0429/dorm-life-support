@@ -9,6 +9,9 @@ import { AppShell } from './components/layout/AppShell'
 import { ToastProvider } from './components/ui/Toast'
 import { JoinPage } from './features/auth/JoinPage'
 import { LoginPage } from './features/auth/LoginPage'
+import { ReceiptPage } from './features/attachments/ReceiptPage'
+import { PaymentFormPage } from './features/payments/PaymentFormPage'
+import { PaymentSubmittedPage } from './features/payments/PaymentSubmittedPage'
 import { ExpenseDetailPage } from './features/expenses/ExpenseDetailPage'
 import { ExpenseCreatedPage } from './features/expenses/ExpenseCreatedPage'
 import { ExpenseFormPage } from './features/expenses/ExpenseFormPage'
@@ -51,6 +54,9 @@ export default function App() {
                   <Route path="expenses/new" element={<ExpenseFormPage mode="create" />} />
                   <Route path="expenses/:id/edit" element={<ExpenseFormPage mode="edit" />} />
                   <Route path="expenses/:id/created" element={<ExpenseCreatedPage />} />
+                  <Route path="expenses/:id/pay" element={<PaymentFormPage />} />
+                  <Route path="expenses/:id/paid" element={<PaymentSubmittedPage />} />
+                  <Route path="attachments/:attachmentId" element={<ReceiptPage />} />
                   <Route path="expenses/:id" element={<ExpenseDetailPage />} />
                   <Route path="*" element={<PagePlaceholder />} />
                 </Route>

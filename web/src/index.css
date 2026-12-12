@@ -31,6 +31,9 @@
   /* Receipt upload box (Figma 16:778) */
   --color-dropzone: #f8faf7;
 
+  /* Receipt viewer preview surface (Figma 16:3062) */
+  --color-receipt: #f3f5ee;
+
   /* Login hero room plate (Figma 16:331) */
   --color-plate-avatar: #d5e4da;
   --color-plate-avatar-warm: #eacba0;

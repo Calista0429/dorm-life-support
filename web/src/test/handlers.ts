@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import type { ExpenseDetailVO, ExpenseListItemVO, ExpenseUpsertDTO, ShareVO } from '../api/types'
+import type { ExpenseDetailVO, ExpenseListItemVO, ExpenseUpsertDTO, PaymentVO, RecordPaymentDTO, ShareVO } from '../api/types'
 import { equalSplit } from '../lib/split'
 import { detailScenarios, expenseDetails, expenseList, INVITE_CODE, invitePreview, me, members, overview, room, ROOM_ID, summary, voidedExpense } from './fixtures'
 
@@ -119,6 +119,19 @@ const mutations = [
     return ok(change(d, verify ? 'PAYMENT_VERIFIED' : 'PAYMENT_REJECTED', verify ? { amount: share.amount } : { reason }, {
       shares, paymentState: settled ? 'SETTLED' : d.paymentState, permissions: { ...d.permissions, verifiablePaymentIds: d.permissions.verifiablePaymentIds.filter((x) => x !== paymentId) },
     }))
+  }),
+  http.post(`${base}/expenses/:id/payments`, async ({ request, params }) => {
+    const d = lookup(Number(params.id))
+    if (!d) return fail(404, 'NOT_FOUND', 'Not found')
+    if (!request.headers.get('Idempotency-Key')) return fail(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key is required')
+    const body = (await request.json()) as RecordPaymentDTO
+    if (body.version !== d.version) return fail(409, 'VERSION_CONFLICT', 'This expense was updated. Review the latest version.')
+    const mine = d.shares.find((s) => s.userId === 1)
+    if (!d.permissions.canPay || !mine || mine.paymentStatus !== 'UNPAID') return fail(409, 'INVALID_STATE', 'This share cannot be paid right now.')
+    const payment: PaymentVO = { id: 700 + mine.shareId, amount: mine.amount, payeeName: d.payer.name, paidAt: body.paidAt, method: body.method, status: 'PENDING_VERIFY' }
+    const shares = d.shares.map((s) => (s.shareId === mine.shareId ? { ...s, paymentStatus: 'PENDING_VERIFY' as const, activePayment: payment } : s))
+    change(d, 'PAYMENT_SUBMITTED', { amount: mine.amount }, { shares, permissions: { ...d.permissions, canPay: false } })
+    return ok(payment)
   }),
   http.get(`${base}/attachments/:id`, ({ params }) =>
     ok({ id: Number(params.id), fileName: 'electricity-bill.jpg', contentType: 'image/jpeg', size: 1_258_291, url: 'https://files.example.test/receipt.jpg?sig=fresh', expiresAt: new Date(Date.now() + 600_000).toISOString() }),
