@@ -31,14 +31,26 @@ export function eventText({ type, actorName: who, expenseTitle, payload: rawPayl
         title: `${who} added ${the}`,
         detail: amount ? `Total ${amount}. Please confirm your share.` : 'Please confirm your share.',
       }
-    case 'UPDATED':
+    case 'UPDATED': {
+      // Events logged before the snapshot fields existed carry only {version, reconfirm}.
+      const fromAmount = money(payload.fromAmount)
+      const toAmount = money(payload.toAmount)
+      const fromPayer = text(payload.fromPayerName)
+      const toPayer = text(payload.toPayerName)
+      const changes = [
+        fromAmount && toAmount ? `Amount ${fromAmount} → ${toAmount}` : undefined,
+        fromPayer && toPayer ? `Payer ${fromPayer} → ${toPayer}` : undefined,
+      ].filter(Boolean)
       return {
         title: `${who} updated ${the}`,
         detail:
-          payload.reconfirm === true
-            ? 'The amount or members changed. Please confirm your share again.'
-            : 'Details changed. Shares are unchanged.',
+          payload.reconfirm !== true
+            ? 'Details changed. Shares are unchanged.'
+            : changes.length > 0
+              ? `${changes.join(' · ')}. Please confirm your share again.`
+              : 'The amount or members changed. Please confirm your share again.',
       }
+    }
     case 'CONFIRMED':
       return {
         title: `${who} confirmed their share`,

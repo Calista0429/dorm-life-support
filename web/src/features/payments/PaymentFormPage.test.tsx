@@ -5,7 +5,8 @@ import { Route, Routes } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { ToastProvider } from '../../components/ui/Toast'
 import { ExpenseDetailPage } from '../expenses/ExpenseDetailPage'
-import { fail } from '../../test/handlers'
+import { confirmedByMe } from '../../test/fixtures'
+import { fail, ok } from '../../test/handlers'
 import { renderApp } from '../../test/render'
 import { server } from '../../test/server'
 import { PaymentFormPage } from './PaymentFormPage'
@@ -208,6 +209,30 @@ describe('payment submitted page (Figma 16:1414)', () => {
     expect(screen.getByRole('link', { name: 'Back to expenses' })).toHaveAttribute('href', '/rooms/1/expenses')
     await userEvent.hover(link)
     expect((await screen.findAllByText('Coming in phase 3')).length).toBeGreaterThan(0)
+  })
+
+  it('links the receipt I attached, and shows no link when there is none', async () => {
+    const mine = (attachmentId: number | null) =>
+      server.use(
+        http.get('*/api/rooms/1/expenses/7', () =>
+          ok({
+            ...confirmedByMe,
+            shares: confirmedByMe.shares.map((s) =>
+              s.userId === 1
+                ? { ...s, paymentStatus: 'PENDING_VERIFY' as const, activePayment: { id: 9, amount: s.amount, payeeName: 'Zhou Yu', paidAt: '2026-12-10T01:00:00Z', method: 'WECHAT' as const, status: 'PENDING_VERIFY' as const, attachmentId } }
+                : s,
+            ),
+          }),
+        ),
+      )
+    mine(88)
+    const first = renderAt('expenses/7/paid')
+    expect(await screen.findByRole('link', { name: 'View receipt' })).toHaveAttribute('href', '/rooms/1/attachments/88')
+    first.unmount()
+    mine(null)
+    renderAt('expenses/7/paid')
+    await screen.findByText('Payment record submitted')
+    expect(screen.queryByRole('link', { name: 'View receipt' })).not.toBeInTheDocument()
   })
 
   it('shows a calm line and a link to the expense when there is no active payment', async () => {

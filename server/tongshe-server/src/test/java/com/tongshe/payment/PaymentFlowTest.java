@@ -147,6 +147,28 @@ class PaymentFlowTest extends IntegrationTest {
     }
 
     @Test
+    void record_withReceipt_exposesAttachmentIdToPayeeInDetail() throws Exception {
+        confirm(lin).andExpect(status().isOk());
+        jdbc.update("INSERT INTO attachment (room_id, object_key, file_name, content_type, size, uploaded_by, created_at)"
+                + " VALUES (?, 'rcpt', 'receipt.jpg', 'image/jpeg', 5, ?, NOW(3))", room, lin);
+        long receipt = jdbc.queryForObject("SELECT id FROM attachment WHERE object_key='rcpt'", Long.class);
+        record(lin, UUID.randomUUID().toString(), okBody().replaceFirst("\\{", "{\"attachmentId\":" + receipt + ","))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.attachmentId").value(receipt));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/rooms/" + room + "/expenses/" + expense)
+                        .header("Authorization", "Bearer " + fx.tokenFor(zhou)))
+                .andExpect(jsonPath("$.data.shares[?(@.userId==" + lin + ")].activePayment.attachmentId")
+                        .value(org.hamcrest.Matchers.contains((int) receipt)));
+    }
+
+    @Test
+    void record_withoutReceipt_attachmentIdIsNull() throws Exception {
+        confirm(lin).andExpect(status().isOk());
+        record(lin).andExpect(status().isOk()).andExpect(jsonPath("$.data.attachmentId").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
     void record_unconfirmedShare_409InvalidState() throws Exception {
         record(lin).andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("INVALID_STATE"));
         assertThat(count("payment")).isZero();

@@ -4,7 +4,7 @@ import { http } from 'msw'
 import { useLocation, useNavigate } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ExpenseListItemVO } from '../../api/types'
-import { expenseList, summary } from '../../test/fixtures'
+import { expenseList, summary, summaryWithBacklog } from '../../test/fixtures'
 import { fail, ok, queryExpenses } from '../../test/handlers'
 import { renderApp } from '../../test/render'
 import { server } from '../../test/server'
@@ -77,6 +77,24 @@ describe('LedgerPage', () => {
     expect(screen.getByText('2 items')).toBeInTheDocument()
     expect(screen.getByText('¥ 262.15')).toBeInTheDocument()
     expect(seen[0].searchParams.get('month')).toBe('2026-12')
+  })
+
+  it('outstanding card shows the all-time to-pay and awaiting verification, whatever the month', async () => {
+    server.use(
+      http.get('*/api/rooms/1/expenses/summary', ({ request }) => {
+        const month = new URL(request.url).searchParams.get('month')
+        return ok(month === summaryWithBacklog.month ? summaryWithBacklog : { ...summaryWithBacklog, month, myToPay: '0.00', myShare: '0.00', totalAmount: '0.00', expenseCount: 0, perPerson: '0.00' })
+      }),
+    )
+    const { unmount } = renderLedger()
+    expect(await screen.findByText('¥ 262.15')).toBeInTheDocument()
+    expect(screen.getByText('Awaiting verification ¥ 40.00')).toBeInTheDocument()
+    expect(screen.queryByText('¥ 10.00')).not.toBeInTheDocument()
+    unmount()
+    renderLedger('/rooms/1/expenses?month=2026-11')
+    expect(await screen.findByText('Shared spending in November 2026')).toBeInTheDocument()
+    expect(await screen.findByText('¥ 262.15')).toBeInTheDocument()
+    expect(screen.getByText('Awaiting verification ¥ 40.00')).toBeInTheDocument()
   })
 
   it('renders each row with code, recorder, category, amounts, badges and a View link', async () => {

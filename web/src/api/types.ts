@@ -129,6 +129,8 @@ export interface PaymentVO {
   paidAt: Instant
   method: PaymentMethod
   status: PaymentStatus
+  /** The receipt the payer attached, if any; viewable at /rooms/:roomId/attachments/:id. */
+  attachmentId: number | null
 }
 export interface ShareVO {
   shareId: number

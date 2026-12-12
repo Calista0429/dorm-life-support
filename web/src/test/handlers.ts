@@ -134,7 +134,7 @@ const mutations = [
     if (body.version !== d.version) return fail(409, 'VERSION_CONFLICT', 'This expense was updated. Review the latest version.')
     const mine = d.shares.find((s) => s.userId === 1)
     if (!d.permissions.canPay || !mine || mine.paymentStatus !== 'UNPAID') return fail(409, 'INVALID_STATE', 'This share cannot be paid right now.')
-    const payment: PaymentVO = { id: 700 + mine.shareId, amount: mine.amount, payeeName: d.payer.name, paidAt: body.paidAt, method: body.method, status: 'PENDING_VERIFY' }
+    const payment: PaymentVO = { id: 700 + mine.shareId, amount: mine.amount, payeeName: d.payer.name, paidAt: body.paidAt, method: body.method, status: 'PENDING_VERIFY', attachmentId: body.attachmentId ?? null }
     const shares = d.shares.map((s) => (s.shareId === mine.shareId ? { ...s, paymentStatus: 'PENDING_VERIFY' as const, activePayment: payment } : s))
     change(d, 'PAYMENT_SUBMITTED', { amount: mine.amount }, { shares, permissions: { ...d.permissions, canPay: false } })
     return ok(payment)

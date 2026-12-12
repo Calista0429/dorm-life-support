@@ -170,6 +170,7 @@ export function ExpenseDetailPage() {
           <p className="px-[23px] text-[13px] leading-5 text-muted">Confirmation approves your share. Payments are tracked separately.</p>
           <div className="mt-6">
             <ShareTable
+              roomId={roomId}
               expense={expense}
               meId={me.id}
               timeZone={timeZone}

@@ -41,8 +41,12 @@ export function LedgerStats({ summary, isCurrentMonth }: { summary: SummaryVO; i
       <Stat
         icon={billAmber}
         label="My outstanding balance"
-        value={formatMoney(summary.myToPay)}
-        note="Confirm your share, then record payment"
+        value={formatMoney(summary.outstandingToPay)}
+        note={
+          Number(summary.outstandingPendingVerify) > 0
+            ? `Awaiting verification ${formatMoney(summary.outstandingPendingVerify)}`
+            : 'Confirm your share, then record payment'
+        }
       />
     </div>
   )

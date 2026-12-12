@@ -197,6 +197,11 @@ public class ExpenseServiceImpl implements ExpenseService {
         }
 
         int newVersion = expense.getVersion() + 1;
+        // Keep what the re-confirm fields were, so the activity log can show the old snapshot (spec 4.4).
+        BigDecimal oldAmount = expense.getTotalAmount();
+        long oldPayerId = expense.getPayerId();
+        boolean amountChanged = in.total().compareTo(oldAmount) != 0;
+        boolean payerChanged = in.payerId() != oldPayerId;
         expense.setTitle(in.title());
         expense.setCategory(dto.category());
         expense.setTotalAmount(in.total());
@@ -225,6 +230,14 @@ public class ExpenseServiceImpl implements ExpenseService {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("version", newVersion);
         payload.put("reconfirm", reconfirm);
+        if (amountChanged) {
+            payload.put("fromAmount", oldAmount.toPlainString());
+            payload.put("toAmount", in.total().toPlainString());
+        }
+        if (payerChanged) {
+            payload.put("fromPayerName", person(oldPayerId).name());
+            payload.put("toPayerName", person(in.payerId()).name());
+        }
         events.record(expenseId, EventType.UPDATED, payload);
         return detail(expenseId);
     }
@@ -469,7 +482,8 @@ public class ExpenseServiceImpl implements ExpenseService {
     }
 
     private static PaymentVO toVo(Payment p) {
-        return new PaymentVO(p.getId(), p.getAmount(), p.getPayeeName(), p.getPaidAt(), p.getMethod(), p.getStatus());
+        return new PaymentVO(p.getId(), p.getAmount(), p.getPayeeName(), p.getPaidAt(), p.getMethod(), p.getStatus(),
+                p.getAttachmentId());
     }
 
     @SuppressWarnings("unchecked")

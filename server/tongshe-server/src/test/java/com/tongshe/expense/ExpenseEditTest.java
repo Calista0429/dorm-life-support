@@ -295,6 +295,33 @@ class ExpenseEditTest extends IntegrationTest {
     }
 
     @Test
+    void edit_amountAndPayerChange_payloadKeepsOldSnapshotInTheLog() throws Exception {
+        edit(lin, body(Map.of("amount", "120.00", "payerId", zhou))).andExpect(status().isOk());
+        var p = json.readTree(jdbc.queryForObject(
+                "SELECT payload FROM expense_event WHERE expense_id=? AND type='UPDATED'", String.class, expense));
+        assertThat(p.get("version").asInt()).isEqualTo(2);
+        assertThat(p.get("reconfirm").asBoolean()).isTrue();
+        assertThat(p.get("fromAmount").asText()).isEqualTo("90.00");
+        assertThat(p.get("toAmount").asText()).isEqualTo("120.00");
+        assertThat(p.get("fromPayerName").asText()).isEqualTo("Lin Xiao");
+        assertThat(p.get("toPayerName").asText()).isEqualTo("Zhou");
+    }
+
+    @Test
+    void edit_onlyAmountChanges_payloadHasNoPayerFields_andNonReconfirmEditHasNeither() throws Exception {
+        edit(lin, body(Map.of("amount", "120.00"))).andExpect(status().isOk());
+        edit(lin, body(Map.of("version", 2, "title", "Renamed", "amount", "120.00"))).andExpect(status().isOk());
+        List<String> payloads = jdbc.queryForList(
+                "SELECT payload FROM expense_event WHERE expense_id=? AND type='UPDATED' ORDER BY id", String.class, expense);
+        var first = json.readTree(payloads.get(0));
+        assertThat(first.get("fromAmount").asText()).isEqualTo("90.00");
+        assertThat(first.has("fromPayerName")).isFalse();
+        var second = json.readTree(payloads.get(1));
+        assertThat(second.has("fromAmount")).isFalse();
+        assertThat(second.has("fromPayerName")).isFalse();
+    }
+
+    @Test
     void edit_staleConfirmAfterEdit_409() throws Exception {
         edit(lin, body(Map.of("amount", "120.00"))).andExpect(status().isOk());
         mvc.perform(post("/api/rooms/" + room + "/expenses/" + expense + "/confirm")

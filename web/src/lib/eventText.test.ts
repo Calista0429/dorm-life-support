@@ -29,6 +29,18 @@ describe('eventText', () => {
     expect(ev('UPDATED', { reconfirm: false }).detail).toBe('Details changed. Shares are unchanged.')
   })
 
+  it('UPDATED shows the old and new amount and payer when the log kept them', () => {
+    expect(ev('UPDATED', { reconfirm: true, fromAmount: '100.00', toAmount: '120.00' }).detail).toBe('Amount ¥ 100.00 → ¥ 120.00. Please confirm your share again.')
+    expect(ev('UPDATED', { reconfirm: true, fromPayerName: 'Zhou Yu', toPayerName: 'Lin Xiao' }).detail).toBe('Payer Zhou Yu → Lin Xiao. Please confirm your share again.')
+    expect(
+      ev('UPDATED', { reconfirm: true, fromAmount: '100.00', toAmount: '120.00', fromPayerName: 'Zhou Yu', toPayerName: 'Lin Xiao' }).detail,
+    ).toBe('Amount ¥ 100.00 → ¥ 120.00 · Payer Zhou Yu → Lin Xiao. Please confirm your share again.')
+  })
+
+  it('UPDATED falls back to the generic text for events logged before the snapshot fields existed', () => {
+    expect(ev('UPDATED', { version: 2, reconfirm: true }).detail).toBe('The amount or members changed. Please confirm your share again.')
+  })
+
   it('CONFIRMED', () => {
     expect(ev('CONFIRMED').title).toBe('Zhou Yu confirmed their share')
     expect(ev('CONFIRMED', {}, 'Water').detail).toBe('On the Water expense.')

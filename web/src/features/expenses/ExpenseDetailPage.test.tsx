@@ -203,6 +203,14 @@ describe('payee view (#6)', () => {
     expect(screen.getAllByRole('button', { name: /Reject/ })).toHaveLength(1)
   })
 
+  it('links the payer\'s receipt beside the payment line, and only where one was attached', async () => {
+    renderDetail(6)
+    await screen.findByText('Cleaning supplies')
+    const links = screen.getAllByRole('link', { name: 'View receipt' })
+    expect(links).toHaveLength(1)
+    expect(links[0]).toHaveAttribute('href', '/rooms/1/attachments/77')
+  })
+
   it('verifies with an Idempotency-Key and shows the settled share', async () => {
     const seen = spy('payments/61/verify')
     renderDetail(6)

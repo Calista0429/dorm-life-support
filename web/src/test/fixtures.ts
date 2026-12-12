@@ -85,7 +85,7 @@ function shares(s: Spec): ShareVO[] {
     const shareId = s.id * 10 + i + 1
     const activePayment =
       paymentStatus === 'SETTLED'
-        ? { id: shareId, amount: s.each, payeeName: members.find((x) => x.userId === s.payerId)!.name, paidAt: s.createdAt, method: 'WECHAT' as const, status: 'VERIFIED' as const }
+        ? { id: shareId, amount: s.each, payeeName: members.find((x) => x.userId === s.payerId)!.name, paidAt: s.createdAt, method: 'WECHAT' as const, status: 'VERIFIED' as const, attachmentId: null }
         : null
     return { shareId, userId: m.userId, name: m.name, amount: s.each, confirmStatus, paymentStatus, isPayer, activePayment }
   })
@@ -158,6 +158,15 @@ export const summary: SummaryVO = {
   outstandingPendingVerify: '0.00',
 }
 
+/** Month-scoped to-pay differs from the all-time outstanding, and part of it awaits verification. */
+export const summaryWithBacklog: SummaryVO = {
+  ...summary,
+  myToPay: '10.00',
+  myPendingVerify: '0.00',
+  outstandingToPay: '262.15',
+  outstandingPendingVerify: '40.00',
+}
+
 export const overview: OverviewVO = {
   summary,
   toConfirm: [
@@ -177,7 +186,7 @@ export const overview: OverviewVO = {
 /** Figma 16:1048: I have confirmed, one roommate is still pending, and I can record a payment. */
 export const confirmedByMe: ExpenseDetailVO = detail({ id: 7, code: 'E-202612-007', title: 'December electricity', category: 'UTILITIES', total: '248.60', each: '62.15', payerId: 2, occurredOn: '2026-12-09', createdAt: '2026-12-09T01:10:00Z', confirmed: [1, 2, 3], settled: [] })
 
-const pendingPayment: PaymentVO = { id: 61, amount: '62.15', payeeName: 'Lin Xiao', paidAt: '2026-12-10T01:00:00Z', method: 'WECHAT', status: 'PENDING_VERIFY' }
+const pendingPayment: PaymentVO = { id: 61, amount: '62.15', payeeName: 'Lin Xiao', paidAt: '2026-12-10T01:00:00Z', method: 'WECHAT', status: 'PENDING_VERIFY', attachmentId: 77 }
 
 /** I am the payer and the creator; Chen Yi's payment is waiting for me to verify. Has an image receipt. */
 export const payeeView: ExpenseDetailVO = (() => {

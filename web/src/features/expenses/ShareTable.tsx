@@ -2,6 +2,7 @@ import type { ExpenseDetailVO, PaymentMethod, ShareVO } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { StatusBadge } from '../../components/ui/Badge'
 import { cx } from '../../components/ui/cx'
+import { ReceiptLink } from '../attachments/ReceiptLink'
 import { monthDayTime } from '../../lib/dates'
 import { formatMoney } from '../../lib/money'
 
@@ -17,6 +18,7 @@ const head = 'text-xs leading-[18px] font-medium text-muted'
 
 /** Member shares (Figma 16:993). Verify/Reject appear only on rows whose payment id the server listed. */
 export function ShareTable({
+  roomId,
   expense,
   meId,
   timeZone,
@@ -24,6 +26,7 @@ export function ShareTable({
   onVerify,
   onReject,
 }: {
+  roomId: number
   expense: ExpenseDetailVO
   meId: number
   timeZone: string
@@ -56,6 +59,12 @@ export function ShareTable({
                     {methodLabels[p.method]}
                     <br />
                     {monthDayTime(p.paidAt, timeZone)}
+                    {p.attachmentId != null && (
+                      <>
+                        <br />
+                        <ReceiptLink roomId={roomId} attachmentId={p.attachmentId} />
+                      </>
+                    )}
                   </p>
                 )}
               </div>

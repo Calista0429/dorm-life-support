@@ -9,6 +9,7 @@ import { Panel } from '../../components/ui/Panel'
 import { Tooltip } from '../../components/ui/Tooltip'
 import { formatMoney } from '../../lib/money'
 import { isNotFound, parseId } from '../../lib/ids'
+import { ReceiptLink } from '../attachments/ReceiptLink'
 import { ExpenseNotFound } from './paymentShared'
 
 /** Confirmation after recording a payment (Figma 16:1414). */
@@ -52,6 +53,7 @@ export function PaymentSubmittedPage() {
         <Badge tone="amber" className="mt-[43px] w-[180px]">
           Awaiting verification
         </Badge>
+        {payment.attachmentId != null && <ReceiptLink roomId={roomId} attachmentId={payment.attachmentId} className="mt-4 text-sm leading-[21px]" />}
         <Link to={list} className={buttonClass('primary', 'mt-[55px] w-[320px]')}>
           Back to expenses
         </Link>

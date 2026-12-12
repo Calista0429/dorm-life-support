@@ -105,7 +105,8 @@ public class PaymentServiceImpl implements PaymentService {
         events.record(expenseId, EventType.PAYMENT_SUBMITTED,
                 Map.of("paymentId", payment.getId(), "amount", mine.getAmount().toPlainString()));
         return new PaymentVO(payment.getId(), mine.getAmount(), userMapper.findById(expense.getPayerId()).getName(),
-                payment.getPaidAt(), payment.getMethod(), payment.getStatus());
+                payment.getPaidAt(), payment.getMethod(), payment.getStatus(),
+                payment.getAttachmentId());
     }
 
     @Override

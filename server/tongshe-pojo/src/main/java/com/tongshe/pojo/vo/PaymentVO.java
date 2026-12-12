@@ -7,5 +7,5 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 public record PaymentVO(long id, BigDecimal amount, String payeeName, Instant paidAt, PaymentMethod method,
-                        PaymentStatus status) {
+                        PaymentStatus status, Long attachmentId) {
 }
