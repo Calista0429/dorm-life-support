@@ -7,12 +7,23 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.boot.test.context.TestComponent;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.ObjectMapper;
+import com.jayway.jsonpath.JsonPath;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.UUID;
 
 /** Test data builders over plain SQL. Later tasks add more. Every user gets the password {@code password123}. */
 @TestComponent
@@ -25,10 +36,42 @@ public class Fixtures {
     private final JwtService jwtService;
     private final String passwordHash = new BCryptPasswordEncoder().encode(PASSWORD);
 
-    public Fixtures(JdbcTemplate jdbc, Clock clock, JwtService jwtService) {
+    private final MockMvc mvc;
+    private final ObjectMapper json;
+
+    public Fixtures(JdbcTemplate jdbc, Clock clock, JwtService jwtService, MockMvc mvc, ObjectMapper json) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.jwtService = jwtService;
+        this.mvc = mvc;
+        this.json = json;
+    }
+
+    /**
+     * Creates an EQUAL-split UTILITIES expense dated today (room time) through the real endpoint, so every rule
+     * applies, and returns its id. The creator must be an active member of the room, as must payer and participants.
+     */
+    public long expense(long roomId, long creatorId, long payerId, String amount, List<Long> participants) {
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("title", "Test expense");
+            body.put("amount", amount);
+            body.put("category", "UTILITIES");
+            body.put("payerId", payerId);
+            body.put("occurredOn", LocalDate.now(clock.withZone(ZoneId.of("Asia/Shanghai"))).toString());
+            body.put("splitMethod", "EQUAL");
+            body.put("participants", participants.stream().map(id -> Map.of("userId", id)).toList());
+            String response = mvc.perform(post("/api/rooms/" + roomId + "/expenses")
+                            .header("Authorization", "Bearer " + tokenFor(creatorId))
+                            .header("Idempotency-Key", UUID.randomUUID().toString())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsString(body)))
+                    .andReturn().getResponse().getContentAsString();
+            Number id = JsonPath.read(response, "$.data.id");
+            return id.longValue();
+        } catch (Exception e) {
+            throw new IllegalStateException("Fixtures.expense failed", e);
+        }
     }
 
     public long user(String name, String account) {

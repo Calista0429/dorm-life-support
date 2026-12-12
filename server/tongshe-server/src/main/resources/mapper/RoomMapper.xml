@@ -5,6 +5,10 @@
         SELECT id, apartment, building, room_no, timezone, created_at FROM room WHERE id = #{id}
     </select>
 
+    <select id="lockById" resultType="long">
+        SELECT id FROM room WHERE id = #{id} FOR UPDATE
+    </select>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO room (apartment, building, room_no, timezone, created_at)
         VALUES (#{apartment}, #{building}, #{roomNo}, #{timezone}, #{createdAt})

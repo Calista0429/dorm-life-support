@@ -1,0 +1,261 @@
+package com.tongshe.service.impl;
+
+import com.tongshe.common.exception.AppException;
+import com.tongshe.common.exception.ErrorCode;
+import com.tongshe.common.money.Money;
+import com.tongshe.common.split.ShareCalculator;
+import com.tongshe.mapper.ExpenseEventMapper;
+import com.tongshe.mapper.ExpenseMapper;
+import com.tongshe.mapper.ExpenseShareMapper;
+import com.tongshe.mapper.PaymentMapper;
+import com.tongshe.mapper.RoomMapper;
+import com.tongshe.mapper.RoomMemberMapper;
+import com.tongshe.mapper.UserMapper;
+import com.tongshe.pojo.dto.ExpenseUpsertDTO;
+import com.tongshe.pojo.entity.Expense;
+import com.tongshe.pojo.entity.ExpenseEvent;
+import com.tongshe.pojo.entity.ExpenseShare;
+import com.tongshe.pojo.entity.Payment;
+import com.tongshe.pojo.entity.User;
+import com.tongshe.pojo.enums.ConfirmStatus;
+import com.tongshe.pojo.enums.EventType;
+import com.tongshe.pojo.enums.ExpenseStatus;
+import com.tongshe.pojo.enums.SharePaymentStatus;
+import com.tongshe.pojo.enums.SplitMethod;
+import com.tongshe.pojo.vo.AttachmentVO;
+import com.tongshe.pojo.vo.EventVO;
+import com.tongshe.pojo.vo.ExpenseDetailVO;
+import com.tongshe.pojo.vo.PaymentVO;
+import com.tongshe.pojo.vo.PersonVO;
+import com.tongshe.pojo.vo.ShareVO;
+import com.tongshe.service.AttachmentService;
+import com.tongshe.service.ExpenseService;
+import com.tongshe.service.RoomService;
+import com.tongshe.web.CurrentUser;
+import com.tongshe.web.RoomContext;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+@Service
+public class ExpenseServiceImpl implements ExpenseService {
+
+    static final int MAX_TITLE = 40;
+    static final int MAX_NOTE = 200;
+
+    private final ExpenseMapper expenseMapper;
+    private final ExpenseShareMapper shareMapper;
+    private final PaymentMapper paymentMapper;
+    private final ExpenseEventMapper eventMapper;
+    private final RoomMapper roomMapper;
+    private final RoomMemberMapper memberMapper;
+    private final UserMapper userMapper;
+    private final AttachmentService attachmentService;
+    private final RoomService roomService;
+    private final ExpenseCodeGenerator codeGenerator;
+    private final ExpenseEventRecorder events;
+    private final ObjectMapper json;
+    private final Clock clock;
+
+    public ExpenseServiceImpl(ExpenseMapper expenseMapper, ExpenseShareMapper shareMapper, PaymentMapper paymentMapper,
+                              ExpenseEventMapper eventMapper, RoomMapper roomMapper, RoomMemberMapper memberMapper,
+                              UserMapper userMapper, AttachmentService attachmentService, RoomService roomService,
+                              ExpenseCodeGenerator codeGenerator, ExpenseEventRecorder events, ObjectMapper json,
+                              Clock clock) {
+        this.expenseMapper = expenseMapper;
+        this.shareMapper = shareMapper;
+        this.paymentMapper = paymentMapper;
+        this.eventMapper = eventMapper;
+        this.roomMapper = roomMapper;
+        this.memberMapper = memberMapper;
+        this.userMapper = userMapper;
+        this.attachmentService = attachmentService;
+        this.roomService = roomService;
+        this.codeGenerator = codeGenerator;
+        this.events = events;
+        this.json = json;
+        this.clock = clock;
+    }
+
+    @Override
+    @Transactional
+    public ExpenseDetailVO create(ExpenseUpsertDTO dto) {
+        long roomId = RoomContext.roomId();
+        long creatorId = CurrentUser.id();
+
+        ValidInput in = validate(dto);
+        requireActiveMember(roomId, in.payerId(), "Payer");
+        for (Long userId : in.shares().keySet()) {
+            requireActiveMember(roomId, userId, "Participant");
+        }
+        if (in.occurredOn().isAfter(roomService.today())) {
+            throw new AppException(ErrorCode.VALIDATION, "The date cannot be in the future");
+        }
+        if (in.attachmentId() != null) {
+            attachmentService.requireInRoom(in.attachmentId(), roomId);
+        }
+
+        // Serialize creations per room so "read the highest code, insert the next" cannot race (R12).
+        roomMapper.lockById(roomId);
+
+        Instant now = clock.instant();
+        Expense expense = Expense.builder()
+                .roomId(roomId)
+                .code(codeGenerator.next(roomId, in.occurredOn()))
+                .title(in.title())
+                .category(dto.category())
+                .totalAmount(in.total())
+                .payerId(in.payerId())
+                .occurredOn(in.occurredOn())
+                .note(in.note())
+                .splitMethod(dto.splitMethod())
+                .attachmentId(in.attachmentId())
+                .version(1)
+                .status(ExpenseStatus.ACTIVE)
+                .createdBy(creatorId)
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
+        expenseMapper.insert(expense);
+
+        in.shares().forEach((userId, amount) -> shareMapper.insert(ExpenseShare.builder()
+                .expenseId(expense.getId())
+                .expenseVersion(1)
+                .userId(userId)
+                .amount(amount)
+                .confirmStatus(userId == creatorId ? ConfirmStatus.CONFIRMED : ConfirmStatus.PENDING)
+                .paymentStatus(userId == in.payerId() ? SharePaymentStatus.ADVANCED : SharePaymentStatus.UNPAID)
+                .build()));
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("amount", Money.format(in.total()));
+        payload.put("participantCount", in.shares().size());
+        events.record(expense.getId(), EventType.CREATED, payload);
+
+        return detail(expense.getId());
+    }
+
+    @Override
+    public ExpenseDetailVO detail(long expenseId) {
+        Expense expense = expenseMapper.findInRoom(expenseId, RoomContext.roomId());
+        if (expense == null) {
+            throw new AppException(ErrorCode.NOT_FOUND);
+        }
+        List<ExpenseShare> shares = shareMapper.findByVersion(expense.getId(), expense.getVersion());
+        List<Payment> livePayments = paymentMapper.findLiveByExpense(expense.getId());
+
+        List<ShareVO> shareVos = shares.stream().map(s -> new ShareVO(
+                s.getId(), s.getUserId(), s.getUserName(), s.getAmount(), s.getConfirmStatus(), s.getPaymentStatus(),
+                s.getUserId().equals(expense.getPayerId()),
+                livePayments.stream().filter(p -> p.getShareId().equals(s.getId())).findFirst()
+                        .map(ExpenseServiceImpl::toVo).orElse(null))).toList();
+
+        List<EventVO> eventVos = eventMapper.findByExpense(expense.getId()).stream().map(this::toVo).toList();
+
+        AttachmentVO attachment = null;
+        if (expense.getAttachmentId() != null) {
+            var a = attachmentService.requireInRoom(expense.getAttachmentId(), expense.getRoomId());
+            attachment = new AttachmentVO(a.getId(), a.getFileName(), a.getContentType(), a.getSize());
+        }
+
+        return new ExpenseDetailVO(expense.getId(), expense.getCode(), expense.getTitle(), expense.getCategory(),
+                expense.getTotalAmount(), person(expense.getPayerId()), expense.getOccurredOn(), expense.getNote(),
+                attachment, expense.getSplitMethod(), expense.getVersion(), expense.getStatus(),
+                expense.getVoidReason(), person(expense.getCreatedBy()), expense.getCreatedAt(),
+                ExpenseStates.confirmedCount(shares), shares.size(), ExpenseStates.allConfirmed(shares),
+                ExpenseStates.paymentState(shares, expense.getPayerId()), shareVos, eventVos,
+                ExpensePermissions.of(expense, shares, livePayments, CurrentUser.id()));
+    }
+
+    /** Everything parsed and checked that does not need the database. */
+    private record ValidInput(String title, BigDecimal total, long payerId, java.time.LocalDate occurredOn,
+                              String note, Long attachmentId, Map<Long, BigDecimal> shares) {
+    }
+
+    private ValidInput validate(ExpenseUpsertDTO dto) {
+        if (dto == null) {
+            throw new AppException(ErrorCode.VALIDATION, "Request is malformed");
+        }
+        String title = dto.title() == null ? "" : dto.title().strip();
+        if (title.isEmpty() || title.length() > MAX_TITLE) {
+            throw new AppException(ErrorCode.VALIDATION, "Title must be 1 to " + MAX_TITLE + " characters");
+        }
+        String note = dto.note() == null || dto.note().isBlank() ? null : dto.note().strip();
+        if (note != null && note.length() > MAX_NOTE) {
+            throw new AppException(ErrorCode.VALIDATION, "Note must be at most " + MAX_NOTE + " characters");
+        }
+        BigDecimal total = Money.parse(dto.amount());
+        if (dto.category() == null) {
+            throw new AppException(ErrorCode.VALIDATION, "Choose a category");
+        }
+        if (dto.splitMethod() == null) {
+            throw new AppException(ErrorCode.VALIDATION, "Choose a split method");
+        }
+        if (dto.payerId() == null) {
+            throw new AppException(ErrorCode.VALIDATION, "Choose who paid");
+        }
+        if (dto.occurredOn() == null) {
+            throw new AppException(ErrorCode.VALIDATION, "Choose the date of the expense");
+        }
+        List<ExpenseUpsertDTO.Participant> participants = dto.participants();
+        if (participants == null || participants.isEmpty()) {
+            throw new AppException(ErrorCode.VALIDATION, "Choose at least one participant");
+        }
+        Set<Long> seen = new HashSet<>();
+        for (ExpenseUpsertDTO.Participant p : participants) {
+            if (p == null || p.userId() == null) {
+                throw new AppException(ErrorCode.VALIDATION, "Every participant needs a user");
+            }
+            if (!seen.add(p.userId())) {
+                throw new AppException(ErrorCode.VALIDATION, "Participants must be unique");
+            }
+        }
+
+        Map<Long, BigDecimal> shares;
+        if (dto.splitMethod() == SplitMethod.EQUAL) {
+            shares = ShareCalculator.equal(total, seen);
+        } else {
+            Map<Long, BigDecimal> amounts = new LinkedHashMap<>();
+            for (ExpenseUpsertDTO.Participant p : participants) {
+                if (p.amount() == null) {
+                    throw new AppException(ErrorCode.VALIDATION, "Enter an amount for every participant");
+                }
+                amounts.put(p.userId(), Money.parse(p.amount()));
+            }
+            shares = ShareCalculator.custom(total, amounts);
+        }
+        return new ValidInput(title, total, dto.payerId(), dto.occurredOn(), note, dto.attachmentId(), shares);
+    }
+
+    private void requireActiveMember(long roomId, long userId, String role) {
+        if (memberMapper.findActive(roomId, userId) == null) {
+            User user = userMapper.findById(userId);
+            String who = user == null ? role : role + " " + user.getName();
+            throw new AppException(ErrorCode.VALIDATION, who + " is not an active member of this room");
+        }
+    }
+
+    private PersonVO person(long userId) {
+        User user = userMapper.findById(userId);
+        return new PersonVO(userId, user == null ? "" : user.getName());
+    }
+
+    private static PaymentVO toVo(Payment p) {
+        return new PaymentVO(p.getId(), p.getAmount(), p.getPayeeName(), p.getPaidAt(), p.getMethod(), p.getStatus());
+    }
+
+    @SuppressWarnings("unchecked")
+    private EventVO toVo(ExpenseEvent e) {
+        return new EventVO(e.getId(), e.getType(), e.getActorName(), json.readValue(e.getPayload(), Map.class),
+                e.getCreatedAt());
+    }
+}

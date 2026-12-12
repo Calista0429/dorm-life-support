@@ -1,0 +1,5 @@
+package com.tongshe.pojo.enums;
+
+public enum EventType {
+    CREATED, UPDATED, CONFIRMED, DISPUTED, PAYMENT_SUBMITTED, PAYMENT_VERIFIED, PAYMENT_REJECTED, VOIDED
+}
