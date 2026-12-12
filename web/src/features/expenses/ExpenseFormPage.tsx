@@ -61,7 +61,8 @@ export function ExpenseFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
   return (
     <ExpenseForm
-      key={`${resetKey}`}
+      key={`${roomId}-${mode}-${sourceId}-${resetKey}`}
+      scope={mode === 'edit' ? String(sourceId) : Number.isNaN(sourceId) ? 'new' : `copy-${sourceId}`}
       roomId={roomId}
       room={room.data}
       me={me}

@@ -193,7 +193,8 @@ describe('create form', () => {
     await fillValid(user)
     await submit(user)
     expect(await screen.findByRole('heading', { name: 'Submission incomplete' })).toBeInTheDocument()
-    expect(screen.getByText('Network error. Nothing was saved.')).toBeInTheDocument()
+    expect(screen.getByText("We couldn't confirm it was saved.")).toBeInTheDocument()
+    expect(screen.getByText("Trying again is safe and won't create a duplicate.")).toBeInTheDocument()
     expect(screen.getByLabelText(/expense name/i)).toHaveValue('Shared kitchen supplies')
     await user.click(screen.getByRole('button', { name: 'Retry submission' }))
     await screen.findByRole('heading', { level: 1, name: 'Confirmation requested' })
@@ -494,7 +495,7 @@ describe('copyFrom', () => {
 })
 
 describe('draft', () => {
-  const KEY = 'tongshe.draft.expense.1.new'
+  const KEY = 'tongshe.draft.expense.1.1.new'
 
   it('saves a draft before submitting, survives a 401, restores on remount, and clears on success', async () => {
     const seen = spyPost((n) => (n === 1 ? fail(401, 'UNAUTHORIZED', 'Session expired') : ok(created)))
@@ -538,9 +539,12 @@ describe('created page', () => {
     expect(screen.getByText('E-202612-005')).toBeInTheDocument()
     expect(screen.getByText('Electricity')).toBeInTheDocument()
     expect(screen.getByText('¥ 248.60')).toBeInTheDocument()
-    const shares = screen.getByText(/Lin Xiao ¥62\.15/)
-    expect(within(shares.parentElement!).getByText(/Zhou Yu ¥62\.15/)).toBeInTheDocument()
-    expect(screen.getByText('Allocated total ¥248.60 matches the expense.')).toBeInTheDocument()
+    const shares = screen.getByText('Lin Xiao ¥ 62.15')
+    expect(within(shares.parentElement!).getByText('Zhou Yu ¥ 62.15')).toBeInTheDocument()
+    expect(screen.getByText('Allocated total ¥ 248.60 matches the expense.')).toBeInTheDocument()
+    expect(screen.getByText('Expense recorded. Roommates will see it in their To confirm list.')).toBeInTheDocument()
+    expect(screen.getByText('Once everyone confirms, record and verify payments.')).toBeInTheDocument()
+    expect(screen.queryByText(/notif/i)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'View expenses' })).toHaveAttribute('href', '/rooms/1/expenses')
     expect(screen.getByRole('link', { name: 'Back to expenses' })).toHaveAttribute('href', '/rooms/1/expenses')
     expect(screen.getByRole('link', { name: 'View this expense' })).toHaveAttribute('href', '/rooms/1/expenses/77')
@@ -551,5 +555,216 @@ describe('created page', () => {
     server.use(http.get('*/api/rooms/1/expenses/77', () => fail(404, 'NOT_FOUND', 'Not found')))
     renderForm('/rooms/1/expenses/77/created')
     expect(await screen.findByRole('heading', { name: "Couldn't load this page" })).toBeInTheDocument()
+  })
+})
+
+describe('create idempotency key persistence (R-34)', () => {
+  const IDEM = 'tongshe.idem.expense.1.1.new'
+
+  it('keeps the key across a reload after a NETWORK failure and resubmits the restored draft with it; success clears it', async () => {
+    const seen = spyPost((n) => (n === 1 ? HttpResponse.error() : ok(created)))
+    const user = userEvent.setup()
+    const first = renderForm()
+    await fillValid(user, { title: 'Dish soap', amount: '45' })
+    await submit(user)
+    await screen.findByRole('heading', { name: 'Submission incomplete' })
+    expect(sessionStorage.getItem(IDEM)).toBe(seen[0].key)
+    first.unmount()
+    renderForm()
+    expect(await screen.findByText('Restored your unsaved expense.')).toBeInTheDocument()
+    await submit(user)
+    await screen.findByRole('heading', { level: 1, name: 'Confirmation requested' })
+    expect(seen).toHaveLength(2)
+    expect(seen[1].key).toBe(seen[0].key)
+    expect(sessionStorage.getItem(IDEM)).toBeNull()
+  })
+
+  it('clears and rotates the key after a definitive 4xx', async () => {
+    const seen = spyPost((n) => (n === 1 ? fail(400, 'VALIDATION', 'bad') : ok(created)))
+    const user = userEvent.setup()
+    renderForm()
+    await fillValid(user)
+    await submit(user)
+    await screen.findByText('bad')
+    expect(sessionStorage.getItem(IDEM)).toBeNull()
+    await submit(user)
+    await waitFor(() => expect(seen).toHaveLength(2))
+    expect(seen[1].key).not.toBe(seen[0].key)
+  })
+
+  it('keeps the key when a non-JSON 4xx (read as NETWORK) comes back', async () => {
+    const seen = spyPost((n) => (n === 1 ? new HttpResponse('<html>bad gateway</html>', { status: 400 }) : ok(created)))
+    const user = userEvent.setup()
+    renderForm()
+    await fillValid(user)
+    await submit(user)
+    await screen.findByRole('heading', { name: 'Submission incomplete' })
+    await submit(user)
+    await waitFor(() => expect(seen).toHaveLength(2))
+    expect(seen[1].key).toBe(seen[0].key)
+  })
+
+  it('Discard also drops the stored key', async () => {
+    const seen = spyPost(() => HttpResponse.error())
+    const user = userEvent.setup()
+    const first = renderForm()
+    await fillValid(user)
+    await submit(user)
+    await screen.findByRole('heading', { name: 'Submission incomplete' })
+    first.unmount()
+    renderForm()
+    await user.click(await screen.findByRole('button', { name: 'Discard' }))
+    expect(sessionStorage.getItem(IDEM)).toBeNull()
+    expect(seen).toHaveLength(1)
+  })
+})
+
+describe('draft scoping and sanitizing (R-34)', () => {
+  const draft = { title: 'Old draft', amount: '9', category: 'OTHER', payerId: 1, occurredOn: '2026-12-01', note: '', attachment: null, splitMethod: 'EQUAL', participantIds: [1], shares: {} }
+
+  it('plain create and copyFrom do not share a draft', async () => {
+    sessionStorage.setItem('tongshe.draft.expense.1.1.new', JSON.stringify(draft))
+    serveExpense(editable)
+    renderForm('/rooms/1/expenses/new?copyFrom=1')
+    expect(await screen.findByLabelText(/expense name/i)).toHaveValue('Electricity')
+    expect(screen.queryByText('Restored your unsaved expense.')).not.toBeInTheDocument()
+  })
+
+  it('drafts are scoped per user', async () => {
+    sessionStorage.setItem('tongshe.draft.expense.2.1.new', JSON.stringify(draft))
+    renderForm()
+    expect(await screen.findByLabelText(/expense name/i)).toHaveValue('')
+  })
+
+  it('drops participants and a payer who are no longer active; the payer falls back to me', async () => {
+    sessionStorage.setItem('tongshe.draft.expense.1.1.new', JSON.stringify({ ...draft, payerId: 42, participantIds: [1, 2, 42] }))
+    renderForm()
+    expect(await screen.findByLabelText(/expense name/i)).toHaveValue('Old draft')
+    expect(screen.getByRole('combobox', { name: /paid by/i })).toHaveTextContent('Lin Xiao (me)')
+    expect(screen.getByRole('checkbox', { name: 'Zhou Yu' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Chen Yi' })).not.toBeChecked()
+  })
+})
+
+describe('edit drafts are version-safe (R-34)', () => {
+  const EDIT_KEY = 'tongshe.draft.expense.1.1.1'
+  const draftOf = (baseVersion: number) => ({
+    title: 'My edit', amount: '248.60', category: 'UTILITIES', payerId: 2, occurredOn: '2026-12-03', note: 'Old note',
+    attachment: editable.attachment, splitMethod: 'EQUAL', participantIds: [1, 2, 3, 4], shares: {}, baseVersion,
+  })
+
+  it('a draft restored on the same version saves normally', async () => {
+    serveExpense(editable)
+    sessionStorage.setItem(EDIT_KEY, JSON.stringify(draftOf(3)))
+    const seen = spyPut()
+    const user = userEvent.setup()
+    renderForm('/rooms/1/expenses/1/edit')
+    expect(await screen.findByLabelText(/expense name/i)).toHaveValue('My edit')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(seen).toHaveLength(1))
+    expect(seen[0].version).toBe(3)
+    expect(sessionStorage.getItem(EDIT_KEY)).toBeNull()
+  })
+
+  it('a draft restored after the server moved on sends the old version and gets the conflict card', async () => {
+    serveExpense({ ...editable, version: 4 })
+    sessionStorage.setItem(EDIT_KEY, JSON.stringify(draftOf(3)))
+    const seen = spyPut(() => fail(409, 'VERSION_CONFLICT', 'conflict'))
+    const user = userEvent.setup()
+    renderForm('/rooms/1/expenses/1/edit')
+    await screen.findByText('Restored your unsaved expense.')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByRole('heading', { name: 'Expense updated' })).toBeInTheDocument()
+    expect(seen[0].version).toBe(3)
+  })
+
+  it('Discard returns to the server values and version', async () => {
+    serveExpense({ ...editable, version: 4 })
+    sessionStorage.setItem(EDIT_KEY, JSON.stringify(draftOf(3)))
+    const seen = spyPut()
+    const user = userEvent.setup()
+    renderForm('/rooms/1/expenses/1/edit')
+    await user.click(await screen.findByRole('button', { name: 'Discard' }))
+    expect(screen.getByLabelText(/expense name/i)).toHaveValue('Electricity')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(seen).toHaveLength(1))
+    expect(seen[0].version).toBe(4)
+  })
+
+  it('stores baseVersion in the draft when saving', async () => {
+    serveExpense(editable)
+    spyPut(() => fail(500, 'INTERNAL', 'boom'))
+    const user = userEvent.setup()
+    renderForm('/rooms/1/expenses/1/edit')
+    await screen.findByLabelText(/expense name/i)
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await screen.findByRole('heading', { name: 'Submission incomplete' })
+    expect(JSON.parse(sessionStorage.getItem(EDIT_KEY)!).baseVersion).toBe(3)
+  })
+})
+
+describe('members who left (R-15)', () => {
+  const withLeftPayer: ExpenseDetailVO = {
+    ...editable,
+    payer: { id: 9, name: 'Wu Qi' },
+    shares: [...editable.shares, { ...editable.shares[0], shareId: 99, userId: 9, name: 'Wu Qi' }],
+  }
+
+  it('lets a title-only edit keep a payer who has left', async () => {
+    serveExpense(withLeftPayer)
+    const seen = spyPut()
+    const user = userEvent.setup()
+    renderForm('/rooms/1/expenses/1/edit')
+    expect(await screen.findByRole('combobox', { name: /paid by/i })).toHaveTextContent('Wu Qi (left)')
+    await user.type(screen.getByLabelText(/expense name/i), ' x')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(seen).toHaveLength(1))
+    expect(seen[0]).toMatchObject({ payerId: 9, title: 'Electricity x', amount: '248.60' })
+  })
+
+  it('blocks the save with a clear error when the amount changes and the payer has left', async () => {
+    serveExpense(withLeftPayer)
+    const seen = spyPut()
+    const user = userEvent.setup()
+    renderForm('/rooms/1/expenses/1/edit')
+    const amount = await screen.findByLabelText(/total amount/i)
+    await user.clear(amount)
+    await user.type(amount, '300')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByText('Wu Qi has left the room. Choose an active payer or remove them before changing the amount or split.')).toBeInTheDocument()
+    expect(seen).toHaveLength(0)
+    expect(screen.getByRole('combobox', { name: /paid by/i })).toHaveFocus()
+  })
+
+  it('blocks the save when the amount changes and a left participant is still checked', async () => {
+    serveExpense({ ...withLeftPayer, payer: editable.payer })
+    const seen = spyPut()
+    const user = userEvent.setup()
+    renderForm('/rooms/1/expenses/1/edit')
+    const amount = await screen.findByLabelText(/total amount/i)
+    await user.clear(amount)
+    await user.type(amount, '300')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByText(/Wu Qi has left the room/)).toBeInTheDocument()
+    expect(seen).toHaveLength(0)
+    await user.click(screen.getByRole('checkbox', { name: 'Wu Qi (left)' }))
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(seen).toHaveLength(1))
+  })
+})
+
+describe('date picker', () => {
+  it('has a real button that drives a hidden date input capped at today in the room timezone', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-09T16:30:00Z'))
+    const user = userEvent.setup()
+    renderForm()
+    const hidden = (await screen.findByTestId('date-picker')) as HTMLInputElement
+    expect(hidden.type).toBe('date')
+    expect(hidden.max).toBe('2026-12-10')
+    expect(screen.getByRole('button', { name: 'Choose date' })).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Choose date' })) // jsdom has no showPicker: falls back without throwing
+    fireEvent.change(hidden, { target: { value: '2026-12-05' } })
+    expect(screen.getByLabelText(/expense date/i)).toHaveValue('2026-12-05')
   })
 })

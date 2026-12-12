@@ -15,6 +15,7 @@ import { Panel } from '../../components/ui/Panel'
 import { Select } from '../../components/ui/Select'
 import { todayIn } from '../../lib/dates'
 import { clearDraft, loadDraft, saveDraft } from '../../lib/draft'
+import { idemKey } from '../../lib/idemKey'
 import { normalizeAmountInput } from '../../lib/money'
 import { AttachmentUpload } from '../attachments/AttachmentUpload'
 import {
@@ -43,6 +44,8 @@ export interface ExpenseFormProps {
   room: RoomVO
   me: MeVO
   mode: 'create' | 'edit'
+  /** Draft and idempotency-key scope: `new`, `copy-<sourceId>` or the expense id. */
+  scope: string
   /** The expense being edited; its version is pinned for the life of this form. */
   expense?: ExpenseDetailVO
   /** Loaded, copied or default values; a saved draft overrides them. */
@@ -55,45 +58,64 @@ export interface ExpenseFormProps {
 
 const errorBox = 'rounded-input bg-rose px-4 py-3 text-[13px] leading-5 text-red'
 
-export function ExpenseForm({ roomId, room, me, mode, expense: expenseProp, base, lockAmounts, onViewLatest }: ExpenseFormProps) {
+type Draft = Partial<ExpenseFormValues> & { baseVersion?: number }
+
+const CREATE_RETRY_LINES: [string, string] = ["We couldn't confirm it was saved.", "Trying again is safe and won't create a duplicate."]
+
+export function ExpenseForm({ roomId, room, me, mode, scope, expense: expenseProp, base, lockAmounts, onViewLatest }: ExpenseFormProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [expense] = useState(expenseProp) // pinned: a background refetch must not change the version we send
-  const draftKey = draftKeyFor(roomId, mode === 'edit' && expense ? expense.id : 'new')
+  const draftKey = draftKeyFor(me.id, roomId, scope)
+  const idemId = `expense.${me.id}.${roomId}.${scope}`
 
-  const [draft] = useState(() => loadDraft<Partial<ExpenseFormValues>>(draftKey))
+  const activeIds = room.members.map((m) => m.userId)
+  const members: PreviewMember[] = room.members.map((m) => ({ userId: m.userId, name: m.name, isMe: m.userId === me.id }))
+  // Members who left but were loaded with the expense (R-15): listed with "(left)", allowed only while
+  // nothing that asks for re-confirmation changes, and never re-addable once unchecked.
+  const leavers: PreviewMember[] = []
+  if (mode === 'edit' && expense) {
+    for (const s of expense.shares) if (!activeIds.includes(s.userId)) leavers.push({ userId: s.userId, name: s.name, left: true })
+    if (!activeIds.includes(expense.payer.id) && !leavers.some((l) => l.userId === expense.payer.id))
+      leavers.push({ userId: expense.payer.id, name: expense.payer.name, left: true })
+  }
+  const previewMembers = [...members, ...leavers.filter((l) => expense?.shares.some((s) => s.userId === l.userId))]
+  const leftNames = Object.fromEntries(leavers.map((l) => [l.userId, l.name]))
+
+  const [draft] = useState(() => loadDraft<Draft>(draftKey))
   const [restored, setRestored] = useState(draft !== undefined)
+  // An edit draft remembers the version its edits started from, so a newer server version still conflicts.
+  const [version, setVersion] = useState(() => (typeof draft?.baseVersion === 'number' ? draft.baseVersion : expense?.version))
   const [values, setValues] = useState<ExpenseFormValues>(() => {
     if (!draft) return base
     const merged = { ...base, ...draft }
-    // Locked fields always come from the server, whatever the draft says.
-    return lockAmounts
-      ? { ...merged, amount: base.amount, payerId: base.payerId, splitMethod: base.splitMethod, participantIds: base.participantIds, shares: base.shares }
-      : merged
+    if (lockAmounts) {
+      // Locked fields always come from the server, whatever the draft says.
+      return { ...merged, amount: base.amount, payerId: base.payerId, splitMethod: base.splitMethod, participantIds: base.participantIds, shares: base.shares }
+    }
+    const known = [...activeIds, ...leavers.map((l) => l.userId)]
+    return {
+      ...merged,
+      participantIds: merged.participantIds.filter((id) => known.includes(id)),
+      payerId: merged.payerId !== null && known.includes(merged.payerId) ? merged.payerId : activeIds.includes(me.id) ? me.id : null,
+    }
   })
   const [touched, setTouched] = useState<Set<ErrorField>>(new Set())
   const [submitted, setSubmitted] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [submitError, setSubmitError] = useState<SubmitError | null>(null)
 
-  const keyRef = useRef<string | null>(null)
-  keyRef.current ??= crypto.randomUUID() // once per form mount; never part of the draft
+  // Create only. Persisted so a reload after an ambiguous failure retries with the same key; never part of the draft.
+  const [initialKey] = useState(() => idemKey.get(idemId) ?? crypto.randomUUID())
+  const keyRef = useRef(initialKey)
   const inflight = useRef(false)
-
-  const activeIds = room.members.map((m) => m.userId)
-  const members: PreviewMember[] = room.members.map((m) => ({ userId: m.userId, name: m.name, isMe: m.userId === me.id }))
-  // Left members that were on the expense when it was loaded stay listed (R-15); they can be removed, never re-added.
-  const leavers: PreviewMember[] =
-    mode === 'edit' && expense
-      ? expense.shares.filter((s) => !activeIds.includes(s.userId)).map((s) => ({ userId: s.userId, name: s.name, left: true }))
-      : []
-  const previewMembers = [...members, ...leavers]
+  const datePicker = useRef<HTMLInputElement>(null)
 
   const payerOptions = members.map((m) => ({ value: String(m.userId), label: m.isMe ? `${m.name} (me)` : m.name }))
-  if (lockAmounts && expense && !activeIds.includes(expense.payer.id))
+  if (mode === 'edit' && expense && !activeIds.includes(expense.payer.id))
     payerOptions.push({ value: String(expense.payer.id), label: `${expense.payer.name} (left)` })
 
-  const ctx = { today: todayIn(room.timezone), activeIds, extraAllowedIds: leavers.map((l) => l.userId), lockAmounts }
+  const ctx = { today: todayIn(room.timezone), activeIds, leftNames, loaded: mode === 'edit' ? base : null, lockAmounts }
   const { errors } = validateExpense(values, ctx)
   const shown = (f: ErrorField) => (submitted || touched.has(f) ? errors[f] : undefined)
   const touch = (f: ErrorField) => setTouched((t) => new Set(t).add(f))
@@ -105,12 +127,12 @@ export function ExpenseForm({ roomId, room, me, mode, expense: expenseProp, base
       mode === 'edit' && expense
         ? apiFetch<ExpenseDetailVO>(`/api/rooms/${roomId}/expenses/${expense.id}`, {
             method: 'PUT',
-            body: { ...dto, attachmentId: values.attachment?.id ?? null, version: expense.version },
+            body: { ...dto, attachmentId: values.attachment?.id ?? null, version },
           })
         : apiFetch<ExpenseDetailVO>(`/api/rooms/${roomId}/expenses`, {
             method: 'POST',
             body: { ...dto, ...(values.attachment ? { attachmentId: values.attachment.id } : {}) },
-            idempotencyKey: keyRef.current!,
+            idempotencyKey: keyRef.current,
           }),
   })
 
@@ -118,7 +140,11 @@ export function ExpenseForm({ roomId, room, me, mode, expense: expenseProp, base
     if (!(err instanceof ApiError)) return setSubmitError({ kind: 'message', text: 'Something went wrong. Please try again.' })
     // A definitive 4xx means the server rolled back: nothing saved, so the next attempt gets a fresh key.
     // A network error or 5xx may or may not have landed, so the same key is kept and a retry cannot double-create.
-    if (err.status >= 400 && err.status < 500) keyRef.current = crypto.randomUUID()
+    // A non-JSON reply is reported as NETWORK whatever its status, so it is ambiguous too and keeps the key.
+    if (err.status >= 400 && err.status < 500 && err.errorCode !== 'NETWORK') {
+      keyRef.current = crypto.randomUUID()
+      idemKey.clear(idemId)
+    }
     if (err.errorCode === 'NETWORK') return setSubmitError({ kind: 'network' })
     if (err.status >= 500) return setSubmitError({ kind: 'server' })
     if (err.errorCode === 'VERSION_CONFLICT') return setSubmitError({ kind: 'conflict' })
@@ -137,6 +163,19 @@ export function ExpenseForm({ roomId, room, me, mode, expense: expenseProp, base
     el?.focus()
   }
 
+  /** Opens the native date picker; browsers without showPicker get a focus/click fallback. */
+  const openDatePicker = () => {
+    const el = datePicker.current
+    if (!el) return
+    try {
+      if (typeof el.showPicker === 'function') return el.showPicker()
+    } catch {
+      // showPicker can throw (e.g. not user-activated); fall through to the fallback
+    }
+    el.focus()
+    el.click()
+  }
+
   const submit = async () => {
     if (inflight.current || uploading) return
     const result = validateExpense(values, { ...ctx, today: todayIn(room.timezone) })
@@ -144,10 +183,12 @@ export function ExpenseForm({ roomId, room, me, mode, expense: expenseProp, base
     if (!result.dto) return focusFirstInvalid(result.errors)
     inflight.current = true
     setSubmitError(null)
-    saveDraft(draftKey, values) // synchronously, before the request: a 401 redirect can never lose it
+    if (mode === 'create') idemKey.set(idemId, keyRef.current)
+    saveDraft(draftKey, { ...values, ...(mode === 'edit' ? { baseVersion: version } : {}) }) // synchronously, before the request: a 401 redirect can never lose it
     try {
       const saved = await save.mutateAsync(result.dto)
       clearDraft(draftKey)
+      idemKey.clear(idemId)
       void queryClient.invalidateQueries({ queryKey: keys.room(roomId) })
       void navigate(mode === 'edit' ? `/rooms/${roomId}/expenses/${saved.id}` : `/rooms/${roomId}/expenses/${saved.id}/created`)
     } catch (err) {
@@ -181,6 +222,9 @@ export function ExpenseForm({ roomId, room, me, mode, expense: expenseProp, base
 
   const discardDraft = () => {
     clearDraft(draftKey)
+    idemKey.clear(idemId)
+    keyRef.current = crypto.randomUUID()
+    setVersion(expense?.version)
     setValues(base)
     setRestored(false)
     setTouched(new Set())
@@ -217,11 +261,13 @@ export function ExpenseForm({ roomId, room, me, mode, expense: expenseProp, base
 
       {submitError && (
         <div className="mb-6" role="alert">
-          {submitError.kind === 'network' && <StateCard preset="submitFailed" onAction={() => void submit()} />}
+          {submitError.kind === 'network' && (
+            <StateCard preset="submitFailed" lines={mode === 'create' ? CREATE_RETRY_LINES : undefined} onAction={() => void submit()} />
+          )}
           {submitError.kind === 'server' && (
             <StateCard
               preset="submitFailed"
-              lines={['Something went wrong on our side.', 'Your input is kept; you can retry safely.']}
+              lines={mode === 'create' ? CREATE_RETRY_LINES : ['Something went wrong on our side.', 'Your input is kept; you can retry safely.']}
               onAction={() => void submit()}
             />
           )}
@@ -313,7 +359,28 @@ export function ExpenseForm({ roomId, room, me, mode, expense: expenseProp, base
                       onChange={(e) => set({ occurredOn: e.target.value.trim() })}
                       onBlur={() => touch('occurredOn')}
                     />
-                    <img src={calendarIcon} alt="" width={18} height={18} className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2" />
+                    <button
+                      type="button"
+                      aria-label="Choose date"
+                      onClick={openDatePicker}
+                      className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-input focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-green"
+                    >
+                      <img src={calendarIcon} alt="" width={18} height={18} />
+                    </button>
+                    <input
+                      ref={datePicker}
+                      type="date"
+                      data-testid="date-picker"
+                      aria-hidden
+                      tabIndex={-1}
+                      max={ctx.today}
+                      value={/^\d{4}-\d{2}-\d{2}$/.test(values.occurredOn) ? values.occurredOn : ''}
+                      onChange={(e) => {
+                        if (e.target.value) set({ occurredOn: e.target.value })
+                        touch('occurredOn')
+                      }}
+                      className="pointer-events-none absolute right-2 bottom-0 size-px opacity-0"
+                    />
                   </div>
                 )}
               </Field>

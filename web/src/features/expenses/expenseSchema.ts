@@ -30,8 +30,10 @@ export interface ValidationContext {
   /** Today in the room timezone, "YYYY-MM-DD". */
   today: string
   activeIds: number[]
-  /** Members who left but were already on the expense being edited; they may stay, never be added. */
-  extraAllowedIds: number[]
+  /** Members who left but were loaded with the expense (its payer or participants), by userId. */
+  leftNames: Record<number, string>
+  /** The values as loaded from the server (edit mode); null when creating. */
+  loaded: ExpenseFormValues | null
   /** Re-confirm fields (amount, payer, split, participants) cannot change: skip validating them. */
   lockAmounts: boolean
 }
@@ -137,6 +139,23 @@ export function computeSplit(amount: string | null, method: SplitMethod, selecte
   return { shares, allocated, status: 'ok', remainderUserId: null, mismatch: null }
 }
 
+const centsOf = (raw: string): bigint | null => {
+  const n = normalizeAmountInput(raw)
+  return n === null ? null : toCents(n)
+}
+
+/** True when amount (by cents), payer, split method, participant set and custom shares all equal the loaded ones. */
+function sameReconfirmFields(a: ExpenseFormValues, b: ExpenseFormValues): boolean {
+  const amount = centsOf(a.amount)
+  if (amount === null || amount !== centsOf(b.amount) || a.payerId !== b.payerId || a.splitMethod !== b.splitMethod) return false
+  if (a.participantIds.length !== b.participantIds.length || !a.participantIds.every((id) => b.participantIds.includes(id))) return false
+  if (a.splitMethod === 'EQUAL') return true
+  return a.participantIds.every((id) => {
+    const x = centsOf(a.shares[id] ?? '')
+    return x !== null && x === centsOf(b.shares[id] ?? '')
+  })
+}
+
 export const SHARE_TOO_SMALL_MESSAGE = 'Every share must be at least ¥ 0.01.'
 
 export interface ValidationResult {
@@ -160,10 +179,19 @@ export function validateExpense(v: ExpenseFormValues, ctx: ValidationContext): V
   const amount = normalizeAmountInput(v.amount)
   if (!ctx.lockAmounts) {
     if (amount === null) errors.amount = 'Enter an amount from 0.01 to 999999.99.'
-    if (v.payerId === null || !ctx.activeIds.includes(v.payerId)) errors.payerId = 'Choose who paid.'
+    // R-15: a member who left may stay payer or participant only while nothing that asks for re-confirmation changes.
+    const unchanged = ctx.loaded !== null && sameReconfirmFields(v, ctx.loaded)
+    const leftMessage = (id: number) =>
+      `${ctx.leftNames[id]} has left the room. Choose an active payer or remove them before changing the amount or split.`
+    const allowed = (id: number) => ctx.activeIds.includes(id) || (unchanged && id in ctx.leftNames)
+    if (v.payerId === null) errors.payerId = 'Choose who paid.'
+    else if (!allowed(v.payerId)) errors.payerId = v.payerId in ctx.leftNames ? leftMessage(v.payerId) : 'Choose who paid.'
+    const blocked = v.participantIds.find((id) => !allowed(id))
     if (v.participantIds.length === 0) errors.participants = 'Select at least one member.'
-    else if (v.participantIds.some((id) => !ctx.activeIds.includes(id) && !ctx.extraAllowedIds.includes(id)))
-      errors.participants = 'Only active room members can share an expense.'
+    else if (blocked !== undefined) {
+      const message = blocked in ctx.leftNames ? leftMessage(blocked) : 'Only active room members can share an expense.'
+      if (message !== errors.payerId) errors.participants = message // one message is enough when the payer error already says it
+    }
     else if (v.splitMethod === 'EQUAL' && amount !== null && computeSplit(amount, 'EQUAL', v.participantIds, {}).status === 'tooSmall')
       errors.participants = SHARE_TOO_SMALL_MESSAGE
     if (v.splitMethod === 'CUSTOM' && !errors.participants) {
@@ -193,7 +221,8 @@ export function validateExpense(v: ExpenseFormValues, ctx: ValidationContext): V
 
 export const LOCKED_MESSAGE = 'This expense has payments. Void it and add a corrected one.'
 
-export const draftKeyFor = (roomId: number, expenseId: number | 'new') => `expense.${roomId}.${expenseId}`
+/** `scope` is `new`, `copy-<sourceId>` or the expense id. Drafts are per user so a shared browser never leaks one. */
+export const draftKeyFor = (userId: number, roomId: number, scope: string | number) => `expense.${userId}.${roomId}.${scope}`
 
 /** The values a form starts from for a given expense (edit, or copy when `forCopy`) or from scratch. */
 export function initialValues(room: RoomVO, meId: number, expense: ExpenseDetailVO | undefined, forCopy: boolean): ExpenseFormValues {

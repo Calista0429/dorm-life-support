@@ -8,9 +8,6 @@ import { MaskIcon } from '../../components/ui/MaskIcon'
 import { Panel } from '../../components/ui/Panel'
 import { formatMoney } from '../../lib/money'
 
-/** Figma writes these without the space ("¥33.34"), unlike the headline amount. */
-const compact = (amount: string) => formatMoney(amount).replace('¥ ', '¥')
-
 /** Confirmation after creating an expense (Figma 16:834). */
 export function ExpenseCreatedPage() {
   const params = useParams()
@@ -26,7 +23,7 @@ export function ExpenseCreatedPage() {
     <div>
       <header className="relative mb-[51px]">
         <h1 className="text-[30px] leading-[45px] font-bold text-ink">Confirmation requested</h1>
-        <p className="mt-1 text-sm leading-[21px] text-muted">Expense recorded. Each participant will receive one notification.</p>
+        <p className="mt-1 text-sm leading-[21px] text-muted">Expense recorded. Roommates will see it in their To confirm list.</p>
         <Link to={list} className={buttonClass('secondary', 'absolute top-[7px] right-0 w-[143px] text-xs')}>
           Back to expenses
         </Link>
@@ -41,14 +38,14 @@ export function ExpenseCreatedPage() {
           <p className="text-[40px] leading-[60px] font-bold text-ink">{formatMoney(expense.totalAmount)}</p>
           <p className="mt-1.5 flex flex-wrap justify-center gap-x-8 text-base leading-6 text-muted">
             {expense.shares.map((s) => (
-              <span key={s.shareId}>{`${s.name} ${compact(s.amount)}`}</span>
+              <span key={s.shareId}>{`${s.name} ${formatMoney(s.amount)}`}</span>
             ))}
           </p>
           <div className="mt-[41px] flex h-12 w-full items-center gap-3 rounded-input bg-mint px-3.5">
             <MaskIcon src={infoIcon} size={18} className="shrink-0 text-green" />
-            <p className="text-[13px] leading-5 text-green">{`Allocated total ${compact(expense.totalAmount)} matches the expense.`}</p>
+            <p className="text-[13px] leading-5 text-green">{`Allocated total ${formatMoney(expense.totalAmount)} matches the expense.`}</p>
           </div>
-          <p className="mt-8 text-[13px] leading-5 text-muted">Participants notified. Once everyone confirms, record and verify payments.</p>
+          <p className="mt-8 text-[13px] leading-5 text-muted">Once everyone confirms, record and verify payments.</p>
           <Link to={list} className={buttonClass('primary', 'mt-[50px] w-[320px]')}>
             View expenses
           </Link>

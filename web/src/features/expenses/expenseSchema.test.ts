@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { validateExpense, type ExpenseFormValues, type ValidationContext } from './expenseSchema'
 
-const ctx: ValidationContext = { today: '2026-12-10', activeIds: [1, 2, 3, 4], extraAllowedIds: [], lockAmounts: false }
+const ctx: ValidationContext = { today: '2026-12-10', activeIds: [1, 2, 3, 4], leftNames: {}, loaded: null, lockAmounts: false }
 const base: ExpenseFormValues = {
   title: 'Dish soap',
   amount: '100.00',
@@ -64,10 +64,40 @@ describe('validateExpense', () => {
     expect(errorsOf({ occurredOn: '12/10/2026' }).occurredOn).toBeDefined()
   })
 
-  it('requires at least one participant, all of them active (or a listed leaver)', () => {
+  it('requires at least one participant, all of them active', () => {
     expect(errorsOf({ participantIds: [] }).participants).toBeDefined()
     expect(errorsOf({ participantIds: [1, 9] }).participants).toBeDefined()
-    expect(errorsOf({ participantIds: [1, 9] }, { ...ctx, extraAllowedIds: [9] }).participants).toBeUndefined()
+  })
+
+  describe('members who left (R-15)', () => {
+    const leftCtx: ValidationContext = { ...ctx, leftNames: { 9: 'Wu Qi' }, loaded: { ...base, payerId: 9, participantIds: [1, 9] } }
+    const loaded = leftCtx.loaded!
+    const MSG = 'Wu Qi has left the room. Choose an active payer or remove them before changing the amount or split.'
+
+    it('allows a left payer and left participant while the re-confirm fields are unchanged (title-only edit)', () => {
+      const r = validateExpense({ ...loaded, title: 'New title', amount: '100' }, leftCtx)
+      expect(r.errors).toEqual({})
+      expect(r.dto?.payerId).toBe(9)
+    })
+
+    it('blocks a left payer once the amount changes', () => {
+      expect(errorsOf({ ...loaded, amount: '120.00' }, leftCtx).payerId).toBe(MSG)
+    })
+
+    it('blocks a left participant once the amount changes, but not after removing them', () => {
+      const changed = { ...loaded, payerId: 1, amount: '120.00' }
+      expect(errorsOf(changed, { ...leftCtx, loaded: { ...loaded, payerId: 1 } }).participants).toBe(MSG)
+      expect(errorsOf({ ...changed, participantIds: [1, 2] }, { ...leftCtx, loaded: { ...loaded, payerId: 1 } }).participants).toBeUndefined()
+    })
+
+    it('treats a different split method or participant set as a change', () => {
+      expect(errorsOf({ ...loaded, splitMethod: 'CUSTOM', shares: { 1: '50.00', 9: '50.00' } }, leftCtx).payerId).toBe(MSG)
+      expect(errorsOf({ ...loaded, participantIds: [1, 2, 9] }, leftCtx).payerId).toBe(MSG)
+    })
+
+    it('compares the amount by cents, not text', () => {
+      expect(errorsOf({ ...loaded, amount: '100' }, leftCtx).payerId).toBeUndefined()
+    })
   })
 
   it('custom split: every share at least 0.01 and the sum equals the total', () => {
