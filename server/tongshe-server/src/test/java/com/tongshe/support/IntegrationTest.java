@@ -42,7 +42,7 @@ public abstract class IntegrationTest implements TestContainers {
     }
 
     @TestConfiguration(proxyBeanMethods = false)
-    static class MutableClockConfig {
+    public static class MutableClockConfig {
 
         @Bean
         @Primary
