@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.tongshe.mapper.IdempotencyMapper">
+    <select id="find" resultType="com.tongshe.pojo.entity.IdempotencyRecord">
+        SELECT id, user_id, idem_key, request_hash, response_json, created_at
+        FROM idempotency_record
+        WHERE user_id = #{userId} AND idem_key = #{key}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO idempotency_record (user_id, idem_key, request_hash, response_json, created_at)
+        VALUES (#{userId}, #{idemKey}, #{requestHash}, #{responseJson}, #{createdAt})
+    </insert>
+</mapper>
