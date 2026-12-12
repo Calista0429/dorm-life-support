@@ -95,6 +95,11 @@ public class GlobalExceptionHandler {
         return e.getField() + " " + e.getDefaultMessage();
     }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<Result<Void>> handleTooLarge(org.springframework.web.multipart.MaxUploadSizeExceededException ex) {
+        return respond(ErrorCode.FILE_TOO_LARGE, ErrorCode.FILE_TOO_LARGE.defaultMessage());
+    }
+
     private static ResponseEntity<Result<Void>> respond(ErrorCode code, String message) {
         return ResponseEntity.status(code.status()).body(Result.error(code, message));
     }

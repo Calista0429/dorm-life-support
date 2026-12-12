@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: tongshe
+  servlet:
+    multipart:
+      max-file-size: 11MB
+      max-request-size: 12MB
   datasource:
     url: ${TONGSHE_DB_URL:jdbc:mysql://localhost:3306/tongshe?serverTimezone=UTC}
     username: ${TONGSHE_DB_USERNAME}
@@ -22,12 +26,13 @@ tongshe:
   cors:
     allowed-origins: ${TONGSHE_CORS_ORIGINS:http://localhost:5173}
   storage:
-    # Blank endpoint = AWS S3. Set it (e.g. http://localhost:9000) for MinIO.
+    # Blank endpoint = AWS S3. Set it for an S3-compatible store. Profile local-storage uses local-dir instead.
     endpoint: ${TONGSHE_STORAGE_ENDPOINT:}
     access-key: ${TONGSHE_STORAGE_ACCESS_KEY:}
     secret-key: ${TONGSHE_STORAGE_SECRET_KEY:}
     bucket: ${TONGSHE_STORAGE_BUCKET:tongshe-receipts}
     region: ${TONGSHE_STORAGE_REGION:us-east-1}
+    local-dir: ${TONGSHE_STORAGE_LOCAL_DIR:./.local-storage}
   bootstrap:
     # Creates the first admin and room when the user table is empty. Blank values count as missing.
     enabled: ${TONGSHE_BOOTSTRAP_ENABLED:true}

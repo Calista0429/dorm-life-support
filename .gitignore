@@ -22,3 +22,6 @@
 
 # Local agent scratch (SDD ledgers, briefs)
 .superpowers/
+
+# Dev-only local file store (profile local-storage)
+.local-storage/

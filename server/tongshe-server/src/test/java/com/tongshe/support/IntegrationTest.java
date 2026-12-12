@@ -21,7 +21,7 @@ import java.time.Instant;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(IntegrationTest.MutableClockConfig.class)
+@Import({IntegrationTest.MutableClockConfig.class, InMemoryObjectStorage.Config.class})
 public abstract class IntegrationTest implements TestContainers {
 
     public static final Instant DEFAULT_NOW = Instant.parse("2026-12-10T01:00:00Z");

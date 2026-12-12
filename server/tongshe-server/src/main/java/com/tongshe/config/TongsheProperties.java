@@ -36,6 +36,8 @@ public class TongsheProperties {
         private String secretKey;
         private String bucket;
         private String region;
+        /** Root directory of the dev-only local store (profile local-storage). */
+        private String localDir = "./.local-storage";
     }
 
     @Data

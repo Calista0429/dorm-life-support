@@ -196,4 +196,12 @@ class ErrorMappingTest extends IntegrationTest {
             }
         }
     }
+
+    @org.junit.jupiter.api.Test
+    void multipartTooBig_mapsToFileTooLarge() {
+        var response = new GlobalExceptionHandler()
+                .handleTooLarge(new org.springframework.web.multipart.MaxUploadSizeExceededException(11L * 1024 * 1024));
+        org.assertj.core.api.Assertions.assertThat(response.getStatusCode().value()).isEqualTo(400);
+        org.assertj.core.api.Assertions.assertThat(response.getBody().getErrorCode()).isEqualTo("FILE_TOO_LARGE");
+    }
 }
