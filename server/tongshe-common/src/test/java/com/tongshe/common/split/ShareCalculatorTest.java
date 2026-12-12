@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -109,5 +110,23 @@ class ShareCalculatorTest {
     void custom_scaleAboveTwo_rejected() {
         assertThatThrownBy(() -> ShareCalculator.custom(new BigDecimal("1.00"), Map.of(1L, new BigDecimal("1.001"))))
                 .isInstanceOfSatisfying(AppException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID_AMOUNT));
+    }
+
+    @Test
+    void custom_shareAboveMax_rejectedAsInvalidAmount() {
+        assertThatThrownBy(() -> ShareCalculator.custom(new BigDecimal("100.00"),
+                Map.of(1L, new BigDecimal("1000000.00"))))
+                .isInstanceOfSatisfying(AppException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID_AMOUNT));
+        assertThatThrownBy(() -> ShareCalculator.custom(new BigDecimal("100.00"),
+                Map.of(1L, new BigDecimal("99999999999999999999.99"))))
+                .isInstanceOfSatisfying(AppException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID_AMOUNT));
+    }
+
+    @Test
+    void custom_nullKey_rejectedAsValidation() {
+        Map<Long, BigDecimal> in = new HashMap<>();
+        in.put(null, new BigDecimal("1.00"));
+        assertThatThrownBy(() -> ShareCalculator.custom(new BigDecimal("1.00"), in))
+                .isInstanceOfSatisfying(AppException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.VALIDATION));
     }
 }

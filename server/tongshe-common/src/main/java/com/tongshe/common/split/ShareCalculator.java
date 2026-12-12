@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -17,6 +18,7 @@ import java.util.Set;
 public final class ShareCalculator {
 
     private static final BigDecimal ONE_CENT = new BigDecimal("0.01");
+    private static final BigDecimal MAX_AMOUNT = new BigDecimal("999999.99");
     private static final String TOO_SMALL = "Each share must be at least " + Money.display(ONE_CENT) + ".";
 
     private ShareCalculator() {
@@ -59,9 +61,15 @@ public final class ShareCalculator {
         if (amounts == null || amounts.isEmpty()) {
             throw new AppException(ErrorCode.VALIDATION, "Choose at least one participant");
         }
+        if (amounts.keySet().stream().anyMatch(Objects::isNull)) {
+            throw new AppException(ErrorCode.VALIDATION, "Participants must be unique");
+        }
         long sum = 0;
         for (BigDecimal amount : amounts.values()) {
             if (amount == null || amount.scale() > 2) {
+                throw new AppException(ErrorCode.INVALID_AMOUNT);
+            }
+            if (amount.compareTo(MAX_AMOUNT) > 0) {
                 throw new AppException(ErrorCode.INVALID_AMOUNT);
             }
             if (amount.compareTo(ONE_CENT) < 0) {

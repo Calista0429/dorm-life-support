@@ -3,6 +3,7 @@ package com.tongshe.common.money;
 import com.tongshe.common.exception.AppException;
 import com.tongshe.common.exception.ErrorCode;
 import java.math.BigDecimal;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -44,6 +45,6 @@ public final class Money {
 
     /** Display form with thousands separators, e.g. {@code ¥ 1,248.60}. */
     public static String display(BigDecimal amount) {
-        return "¥ " + String.format("%,.2f", amount.setScale(2));
+        return "¥ " + String.format(Locale.ROOT, "%,.2f", amount.setScale(2));
     }
 }

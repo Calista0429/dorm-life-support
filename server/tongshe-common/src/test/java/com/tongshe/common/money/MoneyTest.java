@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.tongshe.common.exception.AppException;
 import com.tongshe.common.exception.ErrorCode;
 import java.math.BigDecimal;
+import java.util.Locale;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -40,5 +41,16 @@ class MoneyTest {
     @Test
     void format_scaleAboveTwo_throws() {
         assertThatThrownBy(() -> Money.format(new BigDecimal("1.005"))).isInstanceOf(ArithmeticException.class);
+    }
+
+    @Test
+    void display_ignoresDefaultLocale() {
+        Locale original = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.GERMANY);
+            assertThat(Money.display(new BigDecimal("1000.00"))).isEqualTo("¥ 1,000.00");
+        } finally {
+            Locale.setDefault(original);
+        }
     }
 }
