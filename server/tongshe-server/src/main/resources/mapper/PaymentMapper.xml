@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.tongshe.mapper.PaymentMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO payment (room_id, expense_id, share_id, payer_user_id, payee_user_id, amount, paid_at, method,
+                             attachment_id, status, created_at)
+        VALUES (#{roomId}, #{expenseId}, #{shareId}, #{payerUserId}, #{payeeUserId}, #{amount}, #{paidAt}, #{method},
+                #{attachmentId}, #{status}, #{createdAt})
+    </insert>
+
+    <update id="markVerified">
+        UPDATE payment SET status = 'VERIFIED', verified_at = #{verifiedAt} WHERE id = #{id} AND status = 'PENDING_VERIFY'
+    </update>
+
+    <update id="markRejected">
+        UPDATE payment SET status = 'REJECTED', reject_reason = #{reason} WHERE id = #{id} AND status = 'PENDING_VERIFY'
+    </update>
+
+    <select id="findInRoom" resultType="com.tongshe.pojo.entity.Payment">
+        SELECT p.id, p.room_id, p.expense_id, p.share_id, p.payer_user_id, p.payee_user_id, p.amount, p.paid_at,
+               p.method, p.attachment_id, p.status, p.reject_reason, p.created_at, p.verified_at,
+               u.name AS payee_name
+        FROM payment p JOIN `user` u ON u.id = p.payee_user_id
+        WHERE p.id = #{id} AND p.room_id = #{roomId}
+    </select>
+
     <update id="repoint">
         UPDATE payment SET share_id = #{newShareId} WHERE share_id = #{oldShareId}
     </update>

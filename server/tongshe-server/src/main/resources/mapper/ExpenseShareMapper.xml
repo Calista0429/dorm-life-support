@@ -20,6 +20,10 @@
         UPDATE expense_share SET payment_status = 'UNPAID' WHERE id = #{id} AND payment_status = 'PENDING_VERIFY'
     </update>
 
+    <update id="transition">
+        UPDATE expense_share SET payment_status = #{to} WHERE id = #{id} AND payment_status = #{from}
+    </update>
+
     <select id="findByVersion" resultType="com.tongshe.pojo.entity.ExpenseShare">
         SELECT s.id, s.expense_id, s.expense_version, s.user_id, s.amount, s.confirm_status, s.payment_status,
                u.name AS user_name

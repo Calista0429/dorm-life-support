@@ -21,4 +21,8 @@ public interface ExpenseShareMapper {
 
     /** Back to UNPAID after a cancelled payment (R8). Returns the rows changed. */
     int resetUnpaid(@Param("id") long id);
+
+    /** Conditional payment_status change (R10, R11). Returns the rows changed; 0 means someone else got there first. */
+    int transition(@Param("id") long id, @Param("from") com.tongshe.pojo.enums.SharePaymentStatus from,
+                   @Param("to") com.tongshe.pojo.enums.SharePaymentStatus to);
 }

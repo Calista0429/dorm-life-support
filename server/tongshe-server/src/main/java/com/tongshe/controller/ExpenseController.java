@@ -5,8 +5,11 @@ import com.tongshe.pojo.dto.ConfirmDTO;
 import com.tongshe.pojo.dto.DisputeDTO;
 import com.tongshe.pojo.dto.ExpenseUpdateDTO;
 import com.tongshe.pojo.dto.ExpenseUpsertDTO;
+import com.tongshe.pojo.dto.RecordPaymentDTO;
 import com.tongshe.pojo.dto.VoidDTO;
 import com.tongshe.pojo.vo.ExpenseDetailVO;
+import com.tongshe.pojo.vo.PaymentVO;
+import com.tongshe.service.PaymentService;
 import com.tongshe.service.ExpenseService;
 import com.tongshe.service.impl.IdemRequest;
 import com.tongshe.service.impl.IdempotencyService;
@@ -26,10 +29,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class ExpenseController {
 
     private final ExpenseService expenseService;
+    private final PaymentService paymentService;
     private final IdempotencyService idempotency;
 
-    public ExpenseController(ExpenseService expenseService, IdempotencyService idempotency) {
+    public ExpenseController(ExpenseService expenseService, PaymentService paymentService,
+                             IdempotencyService idempotency) {
         this.expenseService = expenseService;
+        this.paymentService = paymentService;
         this.idempotency = idempotency;
     }
 
@@ -64,6 +70,15 @@ public class ExpenseController {
     public Result<ExpenseDetailVO> dispute(@PathVariable long roomId, @PathVariable long id,
                                            @RequestBody DisputeDTO dto) {
         return Result.success(expenseService.dispute(id, dto.version(), dto.reason()));
+    }
+
+    @PostMapping("/{id}/payments")
+    public Result<PaymentVO> recordPayment(@PathVariable long roomId, @PathVariable long id,
+                                           @RequestBody RecordPaymentDTO dto, HttpServletRequest request) {
+        String key = IdempotencyKey.require(request);
+        return Result.success(idempotency.run(CurrentUser.id(), key,
+                IdemRequest.of("payment.record", dto, roomId, id), PaymentVO.class,
+                () -> paymentService.record(id, dto)));
     }
 
     @GetMapping("/{id}")

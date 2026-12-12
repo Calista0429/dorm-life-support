@@ -12,6 +12,10 @@ spring:
     url: ${TONGSHE_DB_URL:jdbc:mysql://localhost:3306/tongshe?serverTimezone=UTC}
     username: ${TONGSHE_DB_USERNAME}
     password: ${TONGSHE_DB_PASSWORD}
+    hikari:
+      # R-16: READ COMMITTED, so a plain read before an expense lock (e.g. the idempotency lookup) never pins a stale
+      # snapshot. Row locks and conditional updates remain the real guards.
+      transaction-isolation: TRANSACTION_READ_COMMITTED
 
 mybatis:
   mapper-locations: classpath:mapper/*.xml
