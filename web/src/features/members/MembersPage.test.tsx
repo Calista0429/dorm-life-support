@@ -212,6 +212,101 @@ describe('MembersPage (Figma 16:2954)', () => {
       expect(screen.getByLabelText('Invite code QH7K2M')).toBeInTheDocument()
     })
 
+    /** A POST /invites that stays pending until `release()`; records how many POSTs arrived. */
+    function gatedPost() {
+      let release!: () => void
+      const gate = new Promise<void>((r) => (release = r))
+      const posts = { n: 0 }
+      server.use(
+        http.post('*/api/rooms/1/invites', async () => {
+          posts.n += 1
+          await gate
+          inviteMock.current = { code: 'QH7K2M', expiresAt: EXISTING.expiresAt }
+          return ok(inviteMock.current)
+        }),
+      )
+      return { posts, release }
+    }
+
+    it('does not POST again when the dialog is closed and reopened while the first POST is in flight', async () => {
+      const { posts, release } = gatedPost()
+      const { user } = setup()
+      renderPage()
+      const trigger = await screen.findByRole('button', { name: 'Invite a roommate' })
+      await user.click(trigger)
+      await screen.findByRole('dialog', { name: 'Invite roommates' })
+      await waitFor(() => expect(posts.n).toBe(1))
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      await user.click(trigger)
+      await screen.findByRole('dialog', { name: 'Invite roommates' })
+      await new Promise((r) => setTimeout(r, 100))
+      expect(posts.n).toBe(1)
+      release()
+      expect(await screen.findByLabelText('Invite code QH7K2M')).toBeInTheDocument()
+      expect(posts.n).toBe(1)
+    })
+
+    it('keeps the generated code when the POST resolves while the dialog is closed, and does not generate again on reopen', async () => {
+      const { posts, release } = gatedPost()
+      const { user } = setup()
+      const { queryClient } = renderPage()
+      const trigger = await screen.findByRole('button', { name: 'Invite a roommate' })
+      await user.click(trigger)
+      await waitFor(() => expect(posts.n).toBe(1))
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      release()
+      await waitFor(() => expect(queryClient.getQueryData(['room', 1, 'invite'])).toEqual(inviteMock.current))
+      await user.click(trigger)
+      expect(await screen.findByLabelText('Invite code QH7K2M')).toBeInTheDocument()
+      expect(posts.n).toBe(1)
+    })
+
+    it('does not show a stale Generate error after closing and reopening', async () => {
+      inviteMock.current = EXISTING
+      const { user } = setup()
+      renderPage()
+      const trigger = await screen.findByRole('button', { name: 'Invite a roommate' })
+      await user.click(trigger)
+      await user.click(await screen.findByRole('button', { name: 'Generate new code' }))
+      server.use(http.post('*/api/rooms/1/invites', () => fail(400, 'VALIDATION', 'boom')))
+      await user.click(screen.getByRole('button', { name: 'Generate' }))
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      await user.click(trigger)
+      await screen.findByLabelText('Invite code QH7K2M')
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('disables both Copy buttons while a new code is being generated', async () => {
+      inviteMock.current = EXISTING
+      const { user } = setup()
+      renderPage()
+      await user.click(await screen.findByRole('button', { name: 'Invite a roommate' }))
+      await user.click(await screen.findByRole('button', { name: 'Generate new code' }))
+      const { release } = gatedPost()
+      await user.click(screen.getByRole('button', { name: 'Generate' }))
+      expect(await screen.findByRole('button', { name: 'Copy invite code' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Copy invite link' })).toBeDisabled()
+      release()
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Copy invite code' })).toBeEnabled())
+    })
+
+    it('announces copying through a polite live region', async () => {
+      inviteMock.current = EXISTING
+      const { user } = setup()
+      renderPage()
+      await user.click(await screen.findByRole('button', { name: 'Invite a roommate' }))
+      await screen.findByLabelText('Invite code QH7K2M')
+      const live = document.querySelector('[aria-live="polite"][role="status"]')!
+      expect(live).toBeInTheDocument()
+      expect(live).toBeEmptyDOMElement()
+      await user.click(screen.getByRole('button', { name: 'Copy invite code' }))
+      await waitFor(() => expect(live).toHaveTextContent('Invite code copied'))
+    })
+
     it('returns focus to the trigger on close', async () => {
       inviteMock.current = EXISTING
       const { user } = setup()
