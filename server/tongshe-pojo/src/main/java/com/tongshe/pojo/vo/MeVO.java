@@ -1,0 +1,6 @@
+package com.tongshe.pojo.vo;
+
+import java.util.List;
+
+public record MeVO(long id, String name, String account, List<RoomBriefVO> rooms) {
+}

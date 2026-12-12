@@ -3,10 +3,12 @@ package com.tongshe.web;
 import com.tongshe.common.exception.AppException;
 import com.tongshe.common.exception.ErrorCode;
 import com.tongshe.common.result.Result;
+import com.tongshe.support.Fixtures;
 import com.tongshe.support.IntegrationTest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -33,12 +35,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@Import(ErrorMappingTest.TestEndpoints.class)
+@Import({ErrorMappingTest.TestEndpoints.class, Fixtures.class})
 class ErrorMappingTest extends IntegrationTest {
+
+    @Autowired
+    Fixtures fx;
+
+    /** The /api/_t endpoints sit behind the auth interceptor like every other /api path. */
+    private String bearer() {
+        return "Bearer " + fx.tokenFor(fx.user("Tester", "tester"));
+    }
 
     @Test
     void appException_mapsToStatusAndErrorCode() throws Exception {
-        mvc.perform(get("/api/_t/conflict"))
+        mvc.perform(get("/api/_t/conflict").header("Authorization", bearer()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.errorCode").value("VERSION_CONFLICT"))
@@ -47,7 +57,7 @@ class ErrorMappingTest extends IntegrationTest {
 
     @Test
     void appException_withDefaultMessage_usesCodeDefault() throws Exception {
-        mvc.perform(get("/api/_t/forbidden"))
+        mvc.perform(get("/api/_t/forbidden").header("Authorization", bearer()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("FORBIDDEN_ROOM"))
                 .andExpect(jsonPath("$.msg").value(ErrorCode.FORBIDDEN_ROOM.defaultMessage()));
@@ -55,7 +65,7 @@ class ErrorMappingTest extends IntegrationTest {
 
     @Test
     void beanValidation_returns400Validation() throws Exception {
-        mvc.perform(post("/api/_t/valid").contentType(MediaType.APPLICATION_JSON).content("{}"))
+        mvc.perform(post("/api/_t/valid").header("Authorization", bearer()).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("VALIDATION"))
                 .andExpect(jsonPath("$.msg").value(containsString("title")));
@@ -63,7 +73,7 @@ class ErrorMappingTest extends IntegrationTest {
 
     @Test
     void unknownException_returns500WithoutStack() throws Exception {
-        mvc.perform(get("/api/_t/boom"))
+        mvc.perform(get("/api/_t/boom").header("Authorization", bearer()))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.errorCode").value("INTERNAL"))
                 .andExpect(content().string(not(containsString("Exception"))))
@@ -72,7 +82,7 @@ class ErrorMappingTest extends IntegrationTest {
 
     @Test
     void bigDecimal_serializedAsTwoDecimalString() throws Exception {
-        mvc.perform(get("/api/_t/money"))
+        mvc.perform(get("/api/_t/money").header("Authorization", bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.amount").value("248.60"))
                 .andExpect(jsonPath("$.data.whole").value("5.00"));
@@ -80,13 +90,13 @@ class ErrorMappingTest extends IntegrationTest {
 
     @Test
     void instant_serializedIso() throws Exception {
-        mvc.perform(get("/api/_t/time"))
+        mvc.perform(get("/api/_t/time").header("Authorization", bearer()))
                 .andExpect(jsonPath("$.data.at").value("2026-12-10T01:00:00Z"));
     }
 
     @Test
     void localDate_serializedAsIsoDate() throws Exception {
-        mvc.perform(get("/api/_t/time"))
+        mvc.perform(get("/api/_t/time").header("Authorization", bearer()))
                 .andExpect(jsonPath("$.data.on").value("2026-12-10"));
     }
 
@@ -112,21 +122,21 @@ class ErrorMappingTest extends IntegrationTest {
 
     @Test
     void wrongMethod_returns405Validation() throws Exception {
-        mvc.perform(post("/api/_t/money"))
+        mvc.perform(post("/api/_t/money").header("Authorization", bearer()))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(jsonPath("$.errorCode").value("VALIDATION"));
     }
 
     @Test
     void unsupportedMediaType_returns415Validation() throws Exception {
-        mvc.perform(post("/api/_t/valid").contentType(MediaType.TEXT_PLAIN).content("x"))
+        mvc.perform(post("/api/_t/valid").header("Authorization", bearer()).contentType(MediaType.TEXT_PLAIN).content("x"))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.errorCode").value("VALIDATION"));
     }
 
     @Test
     void missingRequestParam_returns400Validation() throws Exception {
-        mvc.perform(get("/api/_t/param"))
+        mvc.perform(get("/api/_t/param").header("Authorization", bearer()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("VALIDATION"))
                 .andExpect(jsonPath("$.msg").value(containsString("q")));
