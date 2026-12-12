@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import type { ExpenseDetailVO, ExpenseListItemVO, ExpenseUpsertDTO, PaymentVO, RecordPaymentDTO, ShareVO } from '../api/types'
+import type { ExpenseDetailVO, InviteVO, ExpenseListItemVO, ExpenseUpsertDTO, PaymentVO, RecordPaymentDTO, ShareVO } from '../api/types'
 import { equalSplit } from '../lib/split'
 import { detailScenarios, expenseDetails, expenseList, INVITE_CODE, invitePreview, me, members, overview, room, ROOM_ID, summary, voidedExpense } from './fixtures'
 
@@ -55,7 +55,13 @@ function saveFromDto(id: number, dto: ExpenseUpsertDTO, version: number): Expens
 
 /** Expense details changed by the mock confirm/dispute/void/verify/reject endpoints; cleared between tests. */
 const mutated = new Map<number, ExpenseDetailVO>()
+/** Stateful invite mock: `current` is the room's live code; POST replaces it. */
+export const inviteMock: { current: InviteVO | null; seq: number } = { current: null, seq: 0 }
+const INVITE_CODES = ['QH7K2M', 'RT4N8P', 'WX3Y9Z']
+const INVITE_TTL_MS = 7 * 24 * 3600_000
 export const resetMockState = () => {
+  inviteMock.current = null
+  inviteMock.seq = 0
   mutated.clear()
   savedExpenses.clear()
   nextExpenseId = 100
@@ -150,6 +156,11 @@ export const handlers = [
       ? ok({ token: 'join-token', user: { id: me.id, name: me.name, account: me.account }, roomId: ROOM_ID })
       : fail(400, 'INVITE_INVALID', 'Invite code is invalid or expired'),
   ),
+  http.get(`${base}/invites/current`, () => ok(inviteMock.current)),
+  http.post(`${base}/invites`, () => {
+    inviteMock.current = { code: INVITE_CODES[inviteMock.seq++ % INVITE_CODES.length], expiresAt: new Date(Date.now() + INVITE_TTL_MS).toISOString() }
+    return ok(inviteMock.current)
+  }),
   http.get(base, () => ok(room)),
   http.get(`${base}/overview`, () => ok(overview)),
   http.get(`${base}/expenses/summary`, ({ request }) => {

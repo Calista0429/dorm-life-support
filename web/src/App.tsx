@@ -16,6 +16,7 @@ import { ExpenseDetailPage } from './features/expenses/ExpenseDetailPage'
 import { ExpenseCreatedPage } from './features/expenses/ExpenseCreatedPage'
 import { ExpenseFormPage } from './features/expenses/ExpenseFormPage'
 import { LedgerPage } from './features/expenses/LedgerPage'
+import { MembersPage } from './features/members/MembersPage'
 import { OverviewPage } from './features/overview/OverviewPage'
 
 const queryClient = createQueryClient()
@@ -58,6 +59,7 @@ export default function App() {
                   <Route path="expenses/:id/paid" element={<PaymentSubmittedPage />} />
                   <Route path="attachments/:attachmentId" element={<ReceiptPage />} />
                   <Route path="expenses/:id" element={<ExpenseDetailPage />} />
+                  <Route path="members" element={<MembersPage />} />
                   <Route path="*" element={<PagePlaceholder />} />
                 </Route>
               </Route>

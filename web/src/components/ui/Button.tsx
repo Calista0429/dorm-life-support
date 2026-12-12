@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ComponentProps } from 'react'
 import { cx } from './cx'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'soft'
@@ -20,7 +20,7 @@ export function buttonClass(variant: ButtonVariant = 'primary', className?: stri
   return cx(base, variants[variant], className)
 }
 
-export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+export type ButtonProps = ComponentProps<'button'> & {
   variant?: ButtonVariant
   loading?: boolean
 }

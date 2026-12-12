@@ -52,6 +52,9 @@ export const room: RoomVO = {
   members,
 }
 
+/** Figma 16:2954 viewed by a plain member (Zhou Yu): no invite controls. */
+export const roomAsMember: RoomVO = { ...room, myRole: 'MEMBER' }
+
 type Spec = {
   id: number
   code: string

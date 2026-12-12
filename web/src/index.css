@@ -43,6 +43,9 @@
   --color-ledger-avatar-warm: #e9d6b7;
   --color-ledger-box: #dceadc;
 
+  /* Room members list (Figma 16:2954) */
+  --color-member-avatar-warm: #f0e2ce;
+
   --radius-input: 8px;
   --radius-panel: 14px;
   --radius-badge: 6px;
