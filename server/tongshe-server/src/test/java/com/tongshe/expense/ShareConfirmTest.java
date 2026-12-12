@@ -96,6 +96,14 @@ class ShareConfirmTest extends IntegrationTest {
     }
 
     @Test
+    void confirm_highVersion_matches() throws Exception {
+        jdbc.update("UPDATE expense SET version=200 WHERE id=?", expense);
+        jdbc.update("UPDATE expense_share SET expense_version=200 WHERE expense_id=?", expense);
+        confirm(zhou, 200).andExpect(status().isOk()).andExpect(jsonPath("$.data.version").value(200));
+        assertThat(shareStatus(zhou)).isEqualTo("CONFIRMED");
+    }
+
+    @Test
     void confirm_unknownExpense_404() throws Exception {
         mvc.perform(post("/api/rooms/" + room + "/expenses/999999/confirm")
                         .header("Authorization", "Bearer " + fx.tokenFor(zhou))

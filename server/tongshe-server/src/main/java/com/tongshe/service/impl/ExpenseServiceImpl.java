@@ -211,7 +211,7 @@ public class ExpenseServiceImpl implements ExpenseService {
         if (expense.getStatus() != ExpenseStatus.ACTIVE) {
             throw new AppException(ErrorCode.INVALID_STATE, "This expense has been voided");
         }
-        if (version != expense.getVersion()) {
+        if (version.intValue() != expense.getVersion()) {
             throw new AppException(ErrorCode.VERSION_CONFLICT,
                     "This expense was updated. Review the new amounts before confirming.");
         }
