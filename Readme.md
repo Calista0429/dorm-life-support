@@ -44,7 +44,7 @@ docker-compose.yml     local MySQL
 docker compose up -d
 ```
 
-This starts MySQL 8.4 on port 3306 with a persistent volume. The credentials are development-only values from `docker-compose.yml`.
+This starts MySQL 8.4 on port 3306 with a persistent volume. The database username and password are the values set in `docker-compose.yml` (development-only); use them for `TONGSHE_DB_USERNAME` and `TONGSHE_DB_PASSWORD`, or for `application-dev.yml`.
 
 ### 2. Backend
 
@@ -110,8 +110,10 @@ cd web && npx vitest --run && npm run build && npm run lint
 
 It needs the real stack, not mocks:
 
-- an **empty** database (the script registers a second user once) with the backend on port 8080, started with the `local-storage` profile and first-run bootstrap for an admin whose account is `lin` and password is `password123` (override with `WALKTHROUGH_LIN_ACCOUNT` and `WALKTHROUGH_LIN_PASSWORD`);
+- an **empty** database (the script registers a second user once) with the backend on port 8080, started with the `local-storage` profile and these exact first-run bootstrap values, which the script asserts:
+  - admin name `Lin Xiao`, account `lin`, password `password123` (the account and password can be overridden with `WALKTHROUGH_LIN_ACCOUNT` and `WALKTHROUGH_LIN_PASSWORD`);
+  - apartment `Qinghe Residence`, building `Building 3`, room `602`, time zone `Asia/Shanghai`;
 - the web app on port 5173 via `npm run dev` (override with `WALKTHROUGH_BASE_URL`), with `VITE_USE_MSW` unset;
 - Playwright browsers installed (`npx playwright install chromium`).
 
-Use a throwaway database for this, not the one that holds your real data, for example `docker run --rm -d -p 3307:3306 --tmpfs /var/lib/mysql -e MYSQL_DATABASE=tongshe -e MYSQL_USER=tongshe -e MYSQL_PASSWORD=<password> -e MYSQL_ROOT_PASSWORD=<password> mysql:8.4`, and point the backend at it with `SPRING_DATASOURCE_URL=jdbc:mysql://localhost:3307/tongshe?serverTimezone=UTC`.
+Use a throwaway database for this, not the one that holds your real data, for example `docker run --rm -d -p 3307:3306 --tmpfs /var/lib/mysql -e MYSQL_DATABASE=tongshe -e MYSQL_USER=tongshe -e MYSQL_PASSWORD=<password> -e MYSQL_ROOT_PASSWORD=<password> mysql:8.4`, and point the backend at it with `TONGSHE_DB_URL=jdbc:mysql://localhost:3307/tongshe?serverTimezone=UTC` (with `TONGSHE_DB_USERNAME` and `TONGSHE_DB_PASSWORD` for that container).

@@ -24,10 +24,8 @@ const TIMEOUT = 15_000
 // 1x1 transparent PNG, written to a temp file at run time (no binary fixtures in the repo).
 const PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
 
-mkdirSync(OUT, { recursive: true })
-const tmp = mkdtempSync(path.join(tmpdir(), 'tongshe-walkthrough-'))
-const receipt = path.join(tmp, 'receipt.png')
-writeFileSync(receipt, Buffer.from(PNG_BASE64, 'base64'))
+let tmp
+let receipt
 
 class Failure extends Error {}
 let current = 'setup'
@@ -86,13 +84,33 @@ async function addExpense(page, roomId, { title, amount, withReceipt = false }) 
   return Number(new URL(page.url()).pathname.match(/expenses\/(\d+)\/created/)[1])
 }
 
-const money = (n) => new RegExp(`¥\\s?${n.replace('.', '\\.')}`)
+/** Lin's row in the Member shares table must show a Confirmed share confirmation and a Settled payment, and nothing pending. */
+async function expectLinShare(page, when) {
+  const row = page.getByRole('table', { name: 'Member shares' }).getByRole('row').filter({ hasText: 'Lin Xiao' })
+  await see(`Lin Xiao's row in Member shares ${when}`, row.waitFor({ state: 'visible', timeout: TIMEOUT }))
+  const cells = row.getByRole('cell')
+  const [confirmation, payment] = [(await cells.nth(2).innerText()).trim(), (await cells.nth(3).innerText()).trim()]
+  check(confirmation === 'Confirmed', `Lin's share confirmation ${when} should be "Confirmed", got "${confirmation}"`)
+  check(payment.startsWith('Settled'), `Lin's payment ${when} should be Settled, got "${payment}"`)
+  check(!/Pending|Awaiting/.test(`${confirmation} ${payment}`), `Lin's share ${when} should have no pending badge`)
+}
+
 const moneyIn = (text, re) => text.match(re)?.[1]
 
-const browser = await chromium.launch()
+let browser
 let exitCode = 0
 const allPages = []
 try {
+  mkdirSync(OUT, { recursive: true })
+  tmp = mkdtempSync(path.join(tmpdir(), 'tongshe-walkthrough-'))
+  receipt = path.join(tmp, 'receipt.png')
+  writeFileSync(receipt, Buffer.from(PNG_BASE64, 'base64'))
+  current = 'launching the browser'
+  try {
+    browser = await chromium.launch()
+  } catch (e) {
+    throw new Failure(`Could not launch Chromium. Try: npx playwright install chromium. (${String(e.message).split('\n')[0]})`)
+  }
   const lin = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
   const zhou = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
   for (const c of [lin, zhou]) {
@@ -196,6 +214,9 @@ try {
   })
 
   await step(6, 'Zhou edits the title (confirmation stays), the amount is locked', async () => {
+    // Before the edit: Lin's row in the share table is Confirmed and Settled.
+    await zhouPage.goto(`${BASE}/rooms/${roomId}/expenses/${expenseId}`)
+    await expectLinShare(zhouPage, 'before the title edit')
     await zhouPage.goto(`${BASE}/rooms/${roomId}/expenses/${expenseId}/edit`)
     await visible(zhouPage, 'This expense has payments. Void it and add a corrected one.')
     const amount = zhouPage.getByLabel('Total amount (CNY) *')
@@ -206,13 +227,12 @@ try {
     await zhouPage.getByRole('button', { name: 'Save changes' }).click()
     await onUrl(zhouPage, new RegExp(`/expenses/${expenseId}$`))
     await visible(zhouPage, 'December electricity (corrected)')
-    await visible(zhouPage, 'Settled')
+    await expectLinShare(zhouPage, 'after the title edit (Zhou view)')
     await shot(zhouPage, '06b-title-edited')
     await linPage.goto(`${BASE}/rooms/${roomId}/expenses/${expenseId}`)
     await visible(linPage, 'December electricity (corrected)')
-    await visible(linPage, 'Settled')
-    const stillConfirmed = await linPage.getByRole('button', { name: /Confirm my/ }).count()
-    check(stillConfirmed === 0, "Lin's confirmation should survive a title edit (Confirm button reappeared)")
+    await expectLinShare(linPage, 'after the title edit (Lin view)')
+    check((await linPage.getByRole('button', { name: /Confirm my/ }).count()) === 0, "Lin's confirmation should survive a title edit (Confirm button reappeared)")
   })
 
   await step(7, 'Zhou voids it with a reason; banner and copy-as-new work', async () => {
@@ -259,13 +279,13 @@ try {
     await shot(fresh, '08b-confirmed-after-reload')
   })
 
-  await step('x', 'Overview and ledger numbers agree', async () => {
+  await step('cross-check', 'Overview and ledger numbers agree', async () => {
     await linPage.goto(`${BASE}/rooms/${roomId}`)
     const ledgerCard = linPage.getByRole('region', { name: /expenses$/ })
     await see('the overview ledger card', ledgerCard.waitFor({ state: 'visible', timeout: TIMEOUT }))
     await visible(linPage, 'My share')
     const o = await ledgerCard.innerText()
-    const oTotal = moneyIn(o, /¥\s?([\d,]+\.\d{2})/)
+    const oTotal = moneyIn(await ledgerCard.locator('h2 + p').innerText(), /¥\s?([\d,]+\.\d{2})/)
     const oShare = moneyIn(o, /My share ¥\s?([\d,]+\.\d{2})/)
     const oToPay = moneyIn(o, /To pay ¥\s?([\d,]+\.\d{2})/)
     await shot(linPage, '09a-overview')
@@ -279,7 +299,11 @@ try {
     check(oTotal === lTotal, `month total differs: overview ${oTotal} vs ledger ${lTotal}`)
     check(oShare === lPer, `my share differs: overview ${oShare} vs ledger per-person ${lPer}`)
     check(oToPay === lOutstanding, `to pay differs: overview ${oToPay} vs ledger outstanding ${lOutstanding}`)
+    // Absolute values for this flow: only "Water bill" (60.00, two members) counts; the voided December bill does not.
     check(oTotal === '60.00', `the voided expense should not count; expected a month total of 60.00, got ${oTotal}`)
+    check(oShare === '30.00', `expected my share 30.00 on the overview, got ${oShare}`)
+    check(oToPay === '30.00', `expected to pay 30.00 on the overview, got ${oToPay}`)
+    check(lPer === '30.00' && lOutstanding === '30.00', `expected ledger per-person and outstanding 30.00, got ${lPer} and ${lOutstanding}`)
     console.log(`   overview == ledger: total ${oTotal}, my share ${oShare}, to pay ${oToPay}`)
   })
 
@@ -289,7 +313,7 @@ try {
   for (const [i, p] of allPages.entries()) await p.screenshot({ path: path.join(OUT, `FAILED-page${i}.png`), fullPage: true }).catch(() => {})
   console.error(`\nWalkthrough FAILED at ${current}\n${e instanceof Failure ? e.message : e.stack}`)
 } finally {
-  await browser.close()
-  rmSync(tmp, { recursive: true, force: true })
+  await browser?.close()
+  if (tmp) rmSync(tmp, { recursive: true, force: true })
 }
 process.exit(exitCode)
