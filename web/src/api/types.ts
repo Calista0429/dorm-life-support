@@ -260,7 +260,8 @@ export interface ExpenseUpsertDTO {
   payerId: number
   occurredOn: LocalDate
   note?: string
-  attachmentId?: number
+  /** `null` clears the receipt on update; omit on create when there is none. */
+  attachmentId?: number | null
   splitMethod: SplitMethod
   participants: { userId: number; amount?: Money }[]
 }

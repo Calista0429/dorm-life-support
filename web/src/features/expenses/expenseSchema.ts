@@ -1,0 +1,229 @@
+import { z } from 'zod'
+import type { AttachmentVO, Category, ExpenseDetailVO, ExpenseUpsertDTO, RoomVO, SplitMethod } from '../../api/types'
+import { todayIn } from '../../lib/dates'
+import { formatMoney, fromCents, normalizeAmountInput, toCents } from '../../lib/money'
+import { equalSplit, remainderRecipient } from '../../lib/split'
+
+export const CATEGORIES: { value: Category; label: string }[] = [
+  { value: 'UTILITIES', label: 'Utilities' },
+  { value: 'INTERNET', label: 'Internet' },
+  { value: 'SUPPLIES', label: 'Supplies' },
+  { value: 'REPAIRS', label: 'Repairs' },
+  { value: 'OTHER', label: 'Other' },
+]
+
+/** Everything the form edits. Amounts stay strings; `shares` holds the raw custom amounts by userId. */
+export interface ExpenseFormValues {
+  title: string
+  amount: string
+  category: Category | ''
+  payerId: number | null
+  occurredOn: string
+  note: string
+  attachment: AttachmentVO | null
+  splitMethod: SplitMethod
+  participantIds: number[]
+  shares: Record<number, string>
+}
+
+export interface ValidationContext {
+  /** Today in the room timezone, "YYYY-MM-DD". */
+  today: string
+  activeIds: number[]
+  /** Members who left but were already on the expense being edited; they may stay, never be added. */
+  extraAllowedIds: number[]
+  /** Re-confirm fields (amount, payer, split, participants) cannot change: skip validating them. */
+  lockAmounts: boolean
+}
+
+export type ErrorField = 'title' | 'amount' | 'category' | 'payerId' | 'occurredOn' | 'note' | 'participants' | 'shares'
+export type ExpenseErrors = Partial<Record<ErrorField, string>>
+
+/** DOM id of the control to focus for each field; also the prefix for its error element. */
+export const FIELD_IDS: Record<ErrorField, string> = {
+  title: 'expense-title',
+  amount: 'expense-amount',
+  category: 'expense-category',
+  payerId: 'expense-payer',
+  occurredOn: 'expense-date',
+  note: 'expense-note',
+  participants: 'expense-participants',
+  shares: 'expense-shares',
+}
+export const FIELD_ORDER: ErrorField[] = ['title', 'amount', 'category', 'payerId', 'occurredOn', 'note', 'participants', 'shares']
+
+const MIN_SHARE = 1n
+
+function isRealDate(s: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s)
+  if (!m) return false
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  const date = new Date(Date.UTC(y, mo - 1, d))
+  return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d
+}
+
+const titleSchema = z.string().trim().min(1, 'Enter a name (1–40 characters).').max(40, 'Enter a name (1–40 characters).')
+const noteSchema = z.string().max(200, 'Keep the note under 200 characters.')
+
+function dateSchema(today: string) {
+  return z
+    .string()
+    .refine(isRealDate, 'Choose a valid date.')
+    .refine((d) => !isRealDate(d) || d <= today, "The expense date can't be in the future.")
+}
+
+export type SplitResult = {
+  /** Per-member share for the selected members when computable (equal split, or valid custom shares). */
+  shares: Record<number, string>
+  /** Sum of the shares, when every share is a valid amount. */
+  allocated: string | null
+  status: 'ok' | 'noMembers' | 'noAmount' | 'tooSmall' | 'mismatch'
+  /** The user that receives the single extra cent (equal split only). */
+  remainderUserId: number | null
+  /** R2 sentence, when status is `mismatch`. */
+  mismatch: string | null
+}
+
+/** Live split for the preview and the submit rule: R1 for EQUAL, R2 for CUSTOM. */
+export function computeSplit(amount: string | null, method: SplitMethod, selected: number[], custom: Record<number, string>): SplitResult {
+  const empty = { shares: {}, allocated: null, remainderUserId: null, mismatch: null }
+  if (selected.length === 0) return { ...empty, status: 'noMembers' }
+
+  if (method === 'EQUAL') {
+    if (amount === null) return { ...empty, status: 'noAmount' }
+    try {
+      return {
+        shares: equalSplit(amount, selected),
+        allocated: amount,
+        status: 'ok',
+        remainderUserId: remainderRecipient(amount, selected),
+        mismatch: null,
+      }
+    } catch {
+      return { ...empty, status: 'tooSmall' }
+    }
+  }
+
+  const shares: Record<number, string> = {}
+  let sum = 0n
+  let valid = true
+  let tooSmall = false
+  for (const id of selected) {
+    const n = normalizeAmountInput(custom[id] ?? '')
+    if (n === null) {
+      valid = false
+      tooSmall = true
+      continue
+    }
+    shares[id] = n
+    sum += toCents(n)
+    if (toCents(n) < MIN_SHARE) tooSmall = true
+  }
+  if (tooSmall || !valid) return { shares, allocated: null, status: 'tooSmall', remainderUserId: null, mismatch: null }
+  const allocated = fromCents(sum)
+  if (amount === null) return { shares, allocated, status: 'noAmount', remainderUserId: null, mismatch: null }
+  const total = toCents(amount)
+  if (sum !== total) {
+    const diff = sum > total ? sum - total : total - sum
+    const word = sum > total ? 'over' : 'short'
+    return {
+      shares,
+      allocated,
+      status: 'mismatch',
+      remainderUserId: null,
+      mismatch: `Shares add up to ${formatMoney(allocated)}, total is ${formatMoney(amount)} (${formatMoney(fromCents(diff))} ${word}).`,
+    }
+  }
+  return { shares, allocated, status: 'ok', remainderUserId: null, mismatch: null }
+}
+
+export const SHARE_TOO_SMALL_MESSAGE = 'Every share must be at least ¥ 0.01.'
+
+export interface ValidationResult {
+  errors: ExpenseErrors
+  /** Present only when there are no errors. */
+  dto: ExpenseUpsertDTO | null
+}
+
+/** Mirrors the backend rules. The caller supplies `ctx.today` (room timezone) and the active member ids. */
+export function validateExpense(v: ExpenseFormValues, ctx: ValidationContext): ValidationResult {
+  const errors: ExpenseErrors = {}
+
+  const title = titleSchema.safeParse(v.title)
+  if (!title.success) errors.title = title.error.issues[0].message
+  const note = noteSchema.safeParse(v.note)
+  if (!note.success) errors.note = note.error.issues[0].message
+  if (!CATEGORIES.some((c) => c.value === v.category)) errors.category = 'Choose a category.'
+  const date = dateSchema(ctx.today).safeParse(v.occurredOn)
+  if (!date.success) errors.occurredOn = date.error.issues[0].message
+
+  const amount = normalizeAmountInput(v.amount)
+  if (!ctx.lockAmounts) {
+    if (amount === null) errors.amount = 'Enter an amount from 0.01 to 999999.99.'
+    if (v.payerId === null || !ctx.activeIds.includes(v.payerId)) errors.payerId = 'Choose who paid.'
+    if (v.participantIds.length === 0) errors.participants = 'Select at least one member.'
+    else if (v.participantIds.some((id) => !ctx.activeIds.includes(id) && !ctx.extraAllowedIds.includes(id)))
+      errors.participants = 'Only active room members can share an expense.'
+    else if (v.splitMethod === 'EQUAL' && amount !== null && computeSplit(amount, 'EQUAL', v.participantIds, {}).status === 'tooSmall')
+      errors.participants = SHARE_TOO_SMALL_MESSAGE
+    if (v.splitMethod === 'CUSTOM' && !errors.participants) {
+      const split = computeSplit(amount, 'CUSTOM', v.participantIds, v.shares)
+      if (split.status === 'tooSmall') errors.shares = SHARE_TOO_SMALL_MESSAGE
+      else if (split.status === 'mismatch') errors.shares = split.mismatch!
+    }
+  }
+
+  if (Object.keys(errors).length > 0) return { errors, dto: null }
+
+  const trimmedNote = v.note.trim()
+  const dto: ExpenseUpsertDTO = {
+    title: v.title.trim(),
+    amount: amount ?? v.amount,
+    category: v.category as Category,
+    payerId: v.payerId as number,
+    occurredOn: v.occurredOn,
+    ...(trimmedNote ? { note: trimmedNote } : {}),
+    splitMethod: v.splitMethod,
+    participants: v.participantIds.map((userId) =>
+      v.splitMethod === 'CUSTOM' ? { userId, amount: normalizeAmountInput(v.shares[userId] ?? '') ?? v.shares[userId] } : { userId },
+    ),
+  }
+  return { errors, dto }
+}
+
+export const LOCKED_MESSAGE = 'This expense has payments. Void it and add a corrected one.'
+
+export const draftKeyFor = (roomId: number, expenseId: number | 'new') => `expense.${roomId}.${expenseId}`
+
+/** The values a form starts from for a given expense (edit, or copy when `forCopy`) or from scratch. */
+export function initialValues(room: RoomVO, meId: number, expense: ExpenseDetailVO | undefined, forCopy: boolean): ExpenseFormValues {
+  const activeIds = room.members.map((m) => m.userId)
+  if (!expense) {
+    return {
+      title: '',
+      amount: '',
+      category: '',
+      payerId: activeIds.includes(meId) ? meId : null,
+      occurredOn: todayIn(room.timezone),
+      note: '',
+      attachment: null,
+      splitMethod: 'EQUAL',
+      participantIds: activeIds,
+      shares: {},
+    }
+  }
+  const sharers = expense.shares.map((s) => s.userId)
+  return {
+    title: expense.title,
+    amount: expense.totalAmount,
+    category: expense.category,
+    payerId: forCopy && !activeIds.includes(expense.payer.id) ? null : expense.payer.id,
+    occurredOn: expense.occurredOn,
+    note: expense.note ?? '',
+    attachment: expense.attachment,
+    splitMethod: expense.splitMethod,
+    participantIds: forCopy ? sharers.filter((id) => activeIds.includes(id)) : sharers,
+    shares: Object.fromEntries(expense.shares.map((s) => [s.userId, s.amount])),
+  }
+}
+

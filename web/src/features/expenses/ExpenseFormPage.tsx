@@ -1,0 +1,75 @@
+import { useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router'
+import { useExpense } from '../../api/hooks/useExpense'
+import { useRoom } from '../../api/hooks/useRoom'
+import { useAuth } from '../../auth/authContext'
+import { StateCard } from '../../components/states/StateCard'
+import { buttonClass } from '../../components/ui/Button'
+import { Panel } from '../../components/ui/Panel'
+import { ExpenseForm } from './ExpenseForm'
+import { initialValues } from './expenseSchema'
+
+const positiveInt = (s: string | null) => (s !== null && /^\d+$/.test(s) && Number(s) > 0 ? Number(s) : NaN)
+
+function Skeleton() {
+  return (
+    <div role="status" aria-label="Loading expense form" className="animate-pulse">
+      <div className="h-[45px] w-[280px] rounded-input bg-gray" />
+      <div className="mt-[29px] grid grid-cols-[minmax(0,1fr)_408px] gap-6">
+        <div className="h-[704px] rounded-panel bg-gray" />
+        <div className="h-[704px] rounded-panel bg-gray" />
+      </div>
+    </div>
+  )
+}
+
+/** Add (create, optionally `?copyFrom=<id>`) or edit an expense (Figma 16:685). */
+export function ExpenseFormPage({ mode }: { mode: 'create' | 'edit' }) {
+  const params = useParams()
+  const roomId = Number(params.roomId)
+  const [search] = useSearchParams()
+  const { me } = useAuth()
+  const room = useRoom(roomId)
+  const sourceId = mode === 'edit' ? positiveInt(params.id ?? null) : positiveInt(search.get('copyFrom'))
+  const source = useExpense(roomId, sourceId, { enabled: !Number.isNaN(sourceId), live: false })
+  const [resetKey, setResetKey] = useState(0)
+
+  if ((room.isError && !room.data) || (source.isError && !source.data))
+    return <StateCard preset="loadFailed" onAction={() => void Promise.all([room.refetch(), source.refetch()])} />
+  if (!room.data || !me || (!Number.isNaN(sourceId) && !source.data)) return <Skeleton />
+  if (mode === 'edit' && Number.isNaN(sourceId)) return <StateCard preset="loadFailed" onAction={() => window.location.reload()} />
+
+  const expense = source.data
+  if (mode === 'edit' && expense && (!expense.permissions.canEdit || expense.status === 'VOID')) {
+    return (
+      <Panel className="max-w-[560px] px-[23px] py-6" role="status">
+        <h1 className="text-[19px] leading-[29px] font-bold text-ink">This expense can&apos;t be edited.</h1>
+        <p className="mt-2 text-sm text-muted">
+          {expense.status === 'VOID' ? 'It has been voided.' : 'Only the person who recorded it can change it.'}
+        </p>
+        <Link to={`/rooms/${roomId}/expenses/${expense.id}`} className={buttonClass('secondary', 'mt-5 w-40')}>
+          View expense
+        </Link>
+      </Panel>
+    )
+  }
+
+  const onViewLatest = async () => {
+    const result = await source.refetch()
+    if (!result.isError) setResetKey((k) => k + 1)
+  }
+
+  return (
+    <ExpenseForm
+      key={`${resetKey}`}
+      roomId={roomId}
+      room={room.data}
+      me={me}
+      mode={mode}
+      expense={mode === 'edit' ? expense : undefined}
+      base={initialValues(room.data, me.id, expense, mode === 'create')}
+      lockAmounts={mode === 'edit' && expense !== undefined && !expense.permissions.canEditAmounts}
+      onViewLatest={onViewLatest}
+    />
+  )
+}

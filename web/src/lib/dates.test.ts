@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { longDate, monthLabel, shortDate, time } from './dates'
+import { longDate, monthLabel, shortDate, time, todayIn } from './dates'
 
 describe('dates', () => {
   it('formats in the given timezone across the month boundary', () => {
@@ -29,5 +29,13 @@ describe('activityStamp / dayPart', () => {
     expect(greetingFor('Asia/Shanghai', new Date('2026-12-10T10:00:00Z'))).toBe('Good evening')
     expect(greetingFor('Asia/Shanghai', new Date('2026-12-09T20:00:00Z'))).toBe('Good morning') // 04:00 local
     expect(greetingFor('UTC', new Date('2026-12-10T12:00:00Z'))).toBe('Good afternoon')
+  })
+})
+
+describe('todayIn', () => {
+  it('uses the calendar date in the given timezone', () => {
+    const now = new Date('2026-12-09T16:30:00Z')
+    expect(todayIn('Asia/Shanghai', now)).toBe('2026-12-10')
+    expect(todayIn('UTC', now)).toBe('2026-12-09')
   })
 })

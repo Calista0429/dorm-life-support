@@ -56,3 +56,8 @@ export function activityStamp(instant: string, timeZone: string, now: Date = new
   if (day === dayKey(new Date(Date.UTC(y, m - 1, d - 1, 12)), 'UTC')) return 'Yesterday'
   return shortDate(day)
 }
+
+/** Today's calendar date ("2026-12-10") in the given IANA timezone. */
+export function todayIn(timeZone: string, now: Date = new Date()): string {
+  return dayKey(now, timeZone)
+}

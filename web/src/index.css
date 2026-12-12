@@ -28,6 +28,9 @@
   --color-avatar: #d7e6dd;
   --color-table: #f7f9f6;
 
+  /* Receipt upload box (Figma 16:778) */
+  --color-dropzone: #f8faf7;
+
   /* Login hero room plate (Figma 16:331) */
   --color-plate-avatar: #d5e4da;
   --color-plate-avatar-warm: #eacba0;

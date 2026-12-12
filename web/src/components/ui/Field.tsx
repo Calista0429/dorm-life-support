@@ -7,14 +7,18 @@ export function Field({
   label,
   hint,
   error,
+  id: idProp,
   children,
 }: {
   label: string
   hint?: string
   error?: string
+  /** Fixed control id (e.g. so a failed submit can focus it); defaults to a generated one. */
+  id?: string
   children: (props: FieldControlProps) => ReactNode
 }) {
-  const id = useId()
+  const autoId = useId()
+  const id = idProp ?? autoId
   const hintId = `${id}-hint`
   const errorId = `${id}-error`
   const describedBy = [hint && hintId, error && errorId].filter(Boolean).join(' ') || undefined

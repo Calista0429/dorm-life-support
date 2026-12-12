@@ -7,13 +7,17 @@ export function Checkbox({
   onCheckedChange,
   children,
   disabled,
+  id: idProp,
 }: {
   checked: boolean
   onCheckedChange: (checked: boolean) => void
   children: ReactNode
   disabled?: boolean
+  /** Fixed id for the box (to focus it programmatically); defaults to a generated one. */
+  id?: string
 }) {
-  const id = useId()
+  const autoId = useId()
+  const id = idProp ?? autoId
   return (
     <div className="flex items-start gap-2.5">
       <RadixCheckbox.Root
