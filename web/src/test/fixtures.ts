@@ -48,15 +48,17 @@ type Spec = {
   each: string
   payerId: number
   occurredOn: string
-  confirmed: number[] // userIds whose share is CONFIRMED
-  settled: number[] // non-payer userIds whose share is SETTLED
+  createdAt: string
+  confirmed: number[] // userIds whose share is CONFIRMED (the payer/creator always is)
+  settled: number[] // non-payer userIds whose share is SETTLED (payment VERIFIED)
 }
 
+// Mirrors server DesignSample: every expense is EQUAL across all four members, created by its payer.
 const specs: Spec[] = [
-  { id: 4, code: 'E-202612-004', title: 'December electricity', category: 'UTILITIES', total: '248.60', each: '62.15', payerId: 2, occurredOn: '2026-12-10', confirmed: [2, 3], settled: [] },
-  { id: 3, code: 'E-202612-003', title: 'Repairs', category: 'REPAIRS', total: '800.00', each: '200.00', payerId: 2, occurredOn: '2026-12-08', confirmed: [2, 3, 4], settled: [] },
-  { id: 2, code: 'E-202612-002', title: 'Supplies', category: 'SUPPLIES', total: '104.00', each: '26.00', payerId: 3, occurredOn: '2026-12-05', confirmed: [1, 2, 3, 4], settled: [1, 2, 4] },
-  { id: 1, code: 'E-202612-001', title: 'Water', category: 'UTILITIES', total: '96.00', each: '24.00', payerId: 4, occurredOn: '2026-12-02', confirmed: [1, 2, 3, 4], settled: [1, 2, 3] },
+  { id: 1, code: 'E-202612-001', title: 'Electricity', category: 'UTILITIES', total: '248.60', each: '62.15', payerId: 2, occurredOn: '2026-12-03', createdAt: '2026-12-03T02:00:00Z', confirmed: [2, 3], settled: [] },
+  { id: 2, code: 'E-202612-002', title: 'Repairs', category: 'REPAIRS', total: '800.00', each: '200.00', payerId: 2, occurredOn: '2026-12-05', createdAt: '2026-12-05T02:00:00Z', confirmed: [2, 3, 4], settled: [] },
+  { id: 3, code: 'E-202612-003', title: 'Supplies', category: 'SUPPLIES', total: '104.00', each: '26.00', payerId: 3, occurredOn: '2026-12-07', createdAt: '2026-12-07T02:00:00Z', confirmed: [1, 2, 3, 4], settled: [1, 2, 4] },
+  { id: 4, code: 'E-202612-004', title: 'Water', category: 'UTILITIES', total: '96.00', each: '24.00', payerId: 4, occurredOn: '2026-12-09', createdAt: '2026-12-09T02:00:00Z', confirmed: [1, 2, 3, 4], settled: [1, 2, 3] },
 ]
 
 function shares(s: Spec): ShareVO[] {
@@ -64,25 +66,31 @@ function shares(s: Spec): ShareVO[] {
     const isPayer = m.userId === s.payerId
     const confirmStatus: ConfirmStatus = s.confirmed.includes(m.userId) ? 'CONFIRMED' : 'PENDING'
     const paymentStatus: SharePaymentStatus = isPayer ? 'ADVANCED' : s.settled.includes(m.userId) ? 'SETTLED' : 'UNPAID'
-    return { shareId: s.id * 10 + i + 1, userId: m.userId, name: m.name, amount: s.each, confirmStatus, paymentStatus, isPayer, activePayment: null }
+    const shareId = s.id * 10 + i + 1
+    const activePayment =
+      paymentStatus === 'SETTLED'
+        ? { id: shareId, amount: s.each, payeeName: members.find((x) => x.userId === s.payerId)!.name, paidAt: s.createdAt, method: 'WECHAT' as const, status: 'VERIFIED' as const }
+        : null
+    return { shareId, userId: m.userId, name: m.name, amount: s.each, confirmStatus, paymentStatus, isPayer, activePayment }
   })
 }
 
+// SETTLED when every share is SETTLED/ADVANCED; PARTIAL when some non-payer share is SETTLED; else UNPAID.
 function paymentState(sh: ShareVO[]): PaymentState {
-  const nonPayer = sh.filter((x) => !x.isPayer)
-  if (nonPayer.every((x) => x.paymentStatus === 'SETTLED')) return 'SETTLED'
-  return nonPayer.some((x) => x.paymentStatus === 'SETTLED') ? 'PARTIAL' : 'UNPAID'
+  if (sh.every((x) => x.paymentStatus === 'SETTLED' || x.paymentStatus === 'ADVANCED')) return 'SETTLED'
+  return sh.some((x) => !x.isPayer && x.paymentStatus === 'SETTLED') ? 'PARTIAL' : 'UNPAID'
 }
 
 function listItem(s: Spec): ExpenseListItemVO {
-  const mine = shares(s).find((x) => x.userId === 1)!
+  const sh = shares(s)
+  const mine = sh.find((x) => x.userId === 1)!
   const confirmedCount = s.confirmed.length
   return {
     id: s.id, code: s.code, title: s.title, category: s.category, totalAmount: s.total,
     payerId: s.payerId, payerName: members.find((m) => m.userId === s.payerId)!.name,
     occurredOn: s.occurredOn, status: 'ACTIVE',
     myShare: mine.amount, myConfirmStatus: mine.confirmStatus, myPaymentStatus: mine.paymentStatus,
-    confirmedCount, participantCount: 4, allConfirmed: confirmedCount === 4,
+    confirmedCount, participantCount: 4, allConfirmed: confirmedCount === 4, paymentState: paymentState(sh),
   }
 }
 
@@ -95,10 +103,10 @@ function detail(s: Spec): ExpenseDetailVO {
     id: s.id, code: s.code, title: s.title, category: s.category, totalAmount: s.total,
     payer: { id: payer.userId, name: payer.name }, occurredOn: s.occurredOn, note: null, attachment: null,
     splitMethod: 'EQUAL', version: 1, status: 'ACTIVE', voidReason: null,
-    createdBy: { id: payer.userId, name: payer.name }, createdAt: `${s.occurredOn}T03:00:00Z`,
+    createdBy: { id: payer.userId, name: payer.name }, createdAt: s.createdAt,
     confirmedCount: item.confirmedCount, participantCount: 4, allConfirmed: item.allConfirmed,
-    paymentState: paymentState(sh), shares: sh,
-    events: [{ id: s.id, type: 'CREATED', actorName: payer.name, payload: {}, createdAt: `${s.occurredOn}T03:00:00Z` }],
+    paymentState: item.paymentState, shares: sh,
+    events: [{ id: s.id, type: 'CREATED', actorName: payer.name, payload: {}, createdAt: s.createdAt }],
     permissions: {
       canConfirm: mineIsPending, canDispute: mineIsPending, canPay: false, canEdit: false,
       canEditAmounts: false, canVoid: false, verifiablePaymentIds: [],
@@ -106,8 +114,9 @@ function detail(s: Spec): ExpenseDetailVO {
   }
 }
 
-export const expenseDetails: ExpenseDetailVO[] = specs.map(detail)
-export const expenseList: ExpenseListItemVO[] = specs.map(listItem)
+const newestFirst = [...specs].sort((a, b) => b.occurredOn.localeCompare(a.occurredOn) || b.id - a.id)
+export const expenseDetails: ExpenseDetailVO[] = newestFirst.map(detail)
+export const expenseList: ExpenseListItemVO[] = newestFirst.map(listItem)
 
 export const summary: SummaryVO = {
   month: '2026-12',
@@ -127,13 +136,13 @@ export const summary: SummaryVO = {
 export const overview: OverviewVO = {
   summary,
   toConfirm: [
-    { expenseId: 4, title: 'December electricity', myShare: '62.15' },
-    { expenseId: 3, title: 'Repairs', myShare: '200.00' },
+    { expenseId: 2, title: 'Repairs', myShare: '200.00' },
+    { expenseId: 1, title: 'Electricity', myShare: '62.15' },
   ],
   toVerify: [],
   recentExpenses: expenseList,
   activity: expenseList.map((e) => ({
     type: 'CREATED', actorName: e.payerName, expenseId: e.id, expenseTitle: e.title, payload: {},
-    createdAt: `${e.occurredOn}T03:00:00Z`,
+    createdAt: `${e.occurredOn}T02:00:00Z`,
   })),
 }

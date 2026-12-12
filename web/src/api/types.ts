@@ -173,7 +173,7 @@ export interface ExpenseListItemVO {
   confirmedCount: number
   participantCount: number
   allConfirmed: boolean
-  // NOTE: the contract lists `paymentState` here, but the Java ExpenseListItemVO has no such field.
+  paymentState: PaymentState
 }
 
 export interface ExpenseDetailVO {
@@ -283,4 +283,18 @@ export interface ExpenseListQuery {
   includeVoid?: boolean
   page?: number
   pageSize?: number
+}
+
+export interface ConfirmDTO {
+  version: number
+}
+export interface DisputeDTO {
+  version: number
+  reason: string
+}
+export interface VoidDTO {
+  reason: string
+}
+export interface RejectDTO {
+  reason: string
 }
