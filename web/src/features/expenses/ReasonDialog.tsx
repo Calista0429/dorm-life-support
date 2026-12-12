@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { ApiError } from '../../api/client'
 import { Button } from '../../components/ui/Button'
 import { cx } from '../../components/ui/cx'
@@ -19,6 +19,7 @@ export function ReasonDialog({
   description,
   submitLabel,
   destructive = false,
+  fallbackFocus,
   onSubmit,
 }: {
   open: boolean
@@ -27,6 +28,8 @@ export function ReasonDialog({
   description: string
   submitLabel: string
   destructive?: boolean
+  /** Gets focus when the opener is gone after the action (e.g. the button disappeared). */
+  fallbackFocus?: RefObject<HTMLElement | null>
   onSubmit: (reason: string) => Promise<void>
 }) {
   const [text, setText] = useState('')
@@ -72,7 +75,8 @@ export function ReasonDialog({
       description={description}
       onCloseAutoFocus={(e) => {
         e.preventDefault()
-        opener.current?.focus()
+        const target = opener.current?.isConnected ? opener.current : fallbackFocus?.current
+        target?.focus()
       }}
       footer={
         <>

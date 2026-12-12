@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { payeeView } from '../../test/fixtures'
 import { ToastProvider } from '../../components/ui/Toast'
 import { fail, ok } from '../../test/handlers'
 import { renderApp } from '../../test/render'
@@ -123,6 +124,16 @@ describe('raise a concern', () => {
     expect(screen.getByText('Concern raised')).toBeInTheDocument()
   })
 
+  it('moves focus to the page heading when the opener disappears after a successful submit', async () => {
+    spy('expenses/1/dispute')
+    renderDetail(1)
+    await userEvent.click(await screen.findByRole('button', { name: 'Raise a concern' }))
+    await userEvent.type(await screen.findByLabelText('Reason'), 'Too high')
+    await userEvent.click(screen.getByRole('button', { name: 'Send concern' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus())
+  })
+
   it('caps at 200 characters', async () => {
     renderDetail(1)
     await userEvent.click(await screen.findByRole('button', { name: 'Raise a concern' }))
@@ -155,6 +166,20 @@ describe('raise a concern', () => {
     await userEvent.type(await screen.findByLabelText('Reason'), 'nope')
     await userEvent.click(screen.getByRole('button', { name: 'Send concern' }))
     expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('Reason must be 1-200 characters')
+  })
+})
+
+describe('repaid label', () => {
+  it('says how much of what the others owe the payer has been repaid', async () => {
+    renderDetail(1)
+    expect(await screen.findByText('Repaid to Zhou Yu: ¥ 0.00 of ¥ 186.45')).toBeInTheDocument()
+  })
+  it('is hidden when nobody owes the payer', async () => {
+    const solo = { ...payeeView, shares: payeeView.shares.filter((x) => x.isPayer) }
+    server.use(http.get('*/api/rooms/1/expenses/6', () => ok(solo)))
+    renderDetail(6)
+    await screen.findByText('Cleaning supplies')
+    expect(screen.queryByText(/Repaid to/)).not.toBeInTheDocument()
   })
 })
 
@@ -209,8 +234,21 @@ describe('payee view (#6)', () => {
   it('toasts "Already handled" and refetches on INVALID_STATE', async () => {
     spy('payments/61/verify', () => fail(409, 'INVALID_STATE', 'done'))
     renderDetail(6)
-    await userEvent.click(await screen.findByRole('button', { name: /Verify received/ }))
+    const verify = await screen.findByRole('button', { name: /Verify received/ })
+    let gets = 0
+    server.use(http.get('*/api/rooms/1/expenses/6', () => (gets++, undefined as never)))
+    await userEvent.click(verify)
     expect(await screen.findByText('Already handled. Showing the latest.')).toBeInTheDocument()
+    await waitFor(() => expect(gets).toBeGreaterThan(0))
+  })
+
+  it('surfaces a failed verify even when the payee has no footer actions (not the creator)', async () => {
+    const notCreator = { ...payeeView, permissions: { ...payeeView.permissions, canEdit: false, canVoid: false } }
+    server.use(http.get('*/api/rooms/1/expenses/6', () => ok(notCreator)))
+    spy('payments/61/verify', () => fail(403, 'FORBIDDEN_ACTION', 'Only the payee can verify this payment'))
+    renderDetail(6)
+    await userEvent.click(await screen.findByRole('button', { name: /Verify received/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Only the payee can verify this payment')
   })
 
   it('Reject needs a reason and sends {reason}', async () => {

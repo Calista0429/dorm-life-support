@@ -40,8 +40,8 @@ function Skeleton() {
   return <div role="status" aria-label="Loading expense" className="h-[702px] animate-pulse rounded-panel bg-gray" />
 }
 
-/** Money the payer is still waiting for, as "Settled ¥ x of ¥ y" (non-payer shares only). */
-function settledSummary(e: ExpenseDetailVO): string {
+/** "Repaid to Zhou Yu: ¥ x of ¥ y": what the other members owe the payer and how much of it is settled. */
+function repaidSummary(e: ExpenseDetailVO): string | null {
   let owed = 0n
   let settled = 0n
   for (const s of e.shares) {
@@ -49,7 +49,7 @@ function settledSummary(e: ExpenseDetailVO): string {
     owed += toCents(s.amount)
     if (s.paymentStatus === 'SETTLED') settled += toCents(s.amount)
   }
-  return `Settled ${formatMoney(fromCents(settled))} of ${formatMoney(fromCents(owed))}`
+  return owed === 0n ? null : `Repaid to ${e.payer.name}: ${formatMoney(fromCents(settled))} of ${formatMoney(fromCents(owed))}`
 }
 
 /** Expense detail (Figma 16:916, confirmed treatment 16:1048). Every action is gated by `permissions`. */
@@ -70,6 +70,7 @@ export function ExpenseDetailPage() {
   const [disputeOpen, setDisputeOpen] = useState(false)
   const [voidOpen, setVoidOpen] = useState(false)
   const [rejectTarget, setRejectTarget] = useState<ShareVO | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const busy = useRef(false) // synchronous guard: a double click lands before React re-renders
 
   if (!idOk) return <NotFound roomId={roomId} />
@@ -127,7 +128,9 @@ export function ExpenseDetailPage() {
   return (
     <div>
       <header className="relative mb-[28px]">
-        <h1 className="text-[30px] leading-[45px] font-bold text-ink">{expense.title}</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-[30px] leading-[45px] font-bold text-ink outline-none">
+          {expense.title}
+        </h1>
         <p className="mt-1 text-sm leading-[21px] text-muted">
           {`Expense ${expense.code}`}
           {room.data ? `   ·   Room ${room.data.roomNo} members only` : ''}
@@ -163,7 +166,7 @@ export function ExpenseDetailPage() {
           <div className="mx-[23px] mt-[25px] h-px bg-line" />
           <div className="flex items-baseline justify-between px-[23px] pt-[21px]">
             <h2 className="text-[19px] leading-[29px] font-bold text-ink">Member shares</h2>
-            <p className="text-xs text-muted">{settledSummary(expense)}</p>
+            {repaidSummary(expense) && <p className="text-xs text-muted">{repaidSummary(expense)}</p>}
           </div>
           <p className="px-[23px] text-[13px] leading-5 text-muted">Confirmation approves your share. Payments are tracked separately.</p>
           <div className="mt-6">
@@ -177,6 +180,12 @@ export function ExpenseDetailPage() {
             />
           </div>
 
+          {actionError && (
+            <p role="alert" className="mx-[23px] mt-4 text-[13px] leading-5 text-red">
+              {actionError}
+            </p>
+          )}
+
           {stale && (
             <div className="mx-[23px] mt-6">
               <StateCard preset="expenseUpdated" onAction={() => void viewLatest()} />
@@ -186,11 +195,6 @@ export function ExpenseDetailPage() {
           {hasFooter && !stale && (
             <div className="mt-auto px-[23px] pt-6">
               {hint && <p className="mb-[14px] text-[13px] leading-5 text-muted">{hint}</p>}
-              {actionError && (
-                <p role="alert" className="mb-3 text-[13px] leading-5 text-red">
-                  {actionError}
-                </p>
-              )}
               <div className="flex flex-wrap gap-4">
                 {voided ? (
                   <Link to={`${list}/new?copyFrom=${expense.id}`} className={buttonClass('primary', 'w-[304px]')}>
@@ -245,10 +249,12 @@ export function ExpenseDetailPage() {
       <DisputeDialog
         open={disputeOpen}
         onOpenChange={setDisputeOpen}
+        fallbackFocus={heading}
         onSubmit={(reason) => guarded(() => actions.dispute.mutateAsync({ version: expense.version, reason }))}
       />
-      <VoidDialog open={voidOpen} onOpenChange={setVoidOpen} onSubmit={(reason) => guarded(() => actions.voidIt.mutateAsync(reason))} />
+      <VoidDialog open={voidOpen} onOpenChange={setVoidOpen} fallbackFocus={heading} onSubmit={(reason) => guarded(() => actions.voidIt.mutateAsync(reason))} />
       <RejectDialog
+        fallbackFocus={heading}
         name={rejectTarget?.name ?? 'The payer'}
         open={rejectTarget !== null}
         onOpenChange={(open) => !open && setRejectTarget(null)}

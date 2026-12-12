@@ -1,6 +1,7 @@
+import type { RefObject } from 'react'
 import { ReasonDialog } from './ReasonDialog'
 
-export function VoidDialog({ open, onOpenChange, onSubmit }: { open: boolean; onOpenChange: (open: boolean) => void; onSubmit: (reason: string) => Promise<void> }) {
+export function VoidDialog({ open, onOpenChange, fallbackFocus, onSubmit }: { open: boolean; onOpenChange: (open: boolean) => void; fallbackFocus?: RefObject<HTMLElement | null>; onSubmit: (reason: string) => Promise<void> }) {
   return (
     <ReasonDialog
       open={open}
@@ -9,6 +10,7 @@ export function VoidDialog({ open, onOpenChange, onSubmit }: { open: boolean; on
       description="Everyone will see it as voided. Payments already made must be settled directly in WeChat."
       submitLabel="Void expense"
       destructive
+      fallbackFocus={fallbackFocus}
       onSubmit={onSubmit}
     />
   )

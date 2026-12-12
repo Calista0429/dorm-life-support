@@ -57,6 +57,8 @@ function saveFromDto(id: number, dto: ExpenseUpsertDTO, version: number): Expens
 const mutated = new Map<number, ExpenseDetailVO>()
 export const resetMockState = () => {
   mutated.clear()
+  savedExpenses.clear()
+  nextExpenseId = 100
   eventSeq = 1000
 }
 let eventSeq = 1000
