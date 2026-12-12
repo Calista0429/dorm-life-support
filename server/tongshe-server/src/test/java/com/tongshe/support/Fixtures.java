@@ -12,6 +12,7 @@ import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 
 /** Test data builders over plain SQL. Later tasks add more. Every user gets the password {@code password123}. */
 @TestComponent
@@ -47,6 +48,14 @@ public class Fixtures {
     public void member(long roomId, long userId, Role role, String status) {
         insert("INSERT INTO room_member (room_id, user_id, role, status, joined_at) VALUES (?, ?, ?, ?, ?)",
                 roomId, userId, role.name(), status, Timestamp.from(clock.instant()));
+    }
+
+    /** A valid invite code for the room, expiring 7 days from now. Returns the code. */
+    public String invite(long roomId) {
+        String code = "ABC234";
+        jdbc.update("INSERT INTO room_invite (room_id, code, expires_at, revoked, created_by, created_at) VALUES (?, ?, ?, 0, 0, ?)",
+                roomId, code, Timestamp.from(clock.instant().plus(Duration.ofDays(7))), Timestamp.from(clock.instant()));
+        return code;
     }
 
     public String tokenFor(long userId) {

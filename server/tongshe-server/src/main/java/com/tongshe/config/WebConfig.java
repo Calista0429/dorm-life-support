@@ -1,6 +1,7 @@
 package com.tongshe.config;
 
 import com.tongshe.web.AuthInterceptor;
+import com.tongshe.web.RoomAccessInterceptor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -17,15 +18,20 @@ public class WebConfig implements WebMvcConfigurer {
 
     private final TongsheProperties properties;
     private final AuthInterceptor authInterceptor;
+    private final RoomAccessInterceptor roomAccessInterceptor;
 
-    public WebConfig(TongsheProperties properties, AuthInterceptor authInterceptor) {
+    public WebConfig(TongsheProperties properties, AuthInterceptor authInterceptor,
+                     RoomAccessInterceptor roomAccessInterceptor) {
         this.properties = properties;
         this.authInterceptor = authInterceptor;
+        this.roomAccessInterceptor = roomAccessInterceptor;
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(authInterceptor).addPathPatterns("/api/**");
+        registry.addInterceptor(authInterceptor).addPathPatterns("/api/**").order(0);
+        registry.addInterceptor(roomAccessInterceptor)
+                .addPathPatterns("/api/rooms/{roomId}/**", "/api/rooms/{roomId}").order(1);
     }
 
     @Bean

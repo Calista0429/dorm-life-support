@@ -17,6 +17,25 @@
         SELECT COUNT(*) FROM room_member WHERE room_id = #{roomId} AND status = 'ACTIVE'
     </select>
 
+    <select id="findActiveMembers" resultType="com.tongshe.pojo.vo.MemberVO">
+        SELECT m.user_id, u.name, m.role, m.joined_at
+        FROM room_member m JOIN `user` u ON u.id = m.user_id
+        WHERE m.room_id = #{roomId} AND m.status = 'ACTIVE'
+        ORDER BY m.joined_at, m.id
+    </select>
+
+    <select id="findAdminName" resultType="string">
+        SELECT u.name
+        FROM room_member m JOIN `user` u ON u.id = m.user_id
+        WHERE m.room_id = #{roomId} AND m.status = 'ACTIVE' AND m.role = 'ADMIN'
+        ORDER BY m.joined_at, m.id LIMIT 1
+    </select>
+
+    <update id="reactivate">
+        UPDATE room_member SET status = 'ACTIVE', role = 'MEMBER', joined_at = #{joinedAt}
+        WHERE room_id = #{roomId} AND user_id = #{userId} AND status = 'LEFT'
+    </update>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO room_member (room_id, user_id, role, status, joined_at)
         VALUES (#{roomId}, #{userId}, #{role}, #{status}, #{joinedAt})

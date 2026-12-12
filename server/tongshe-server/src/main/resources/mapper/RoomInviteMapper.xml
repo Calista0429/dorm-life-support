@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.tongshe.mapper.RoomInviteMapper">
+    <sql id="cols">id, room_id, code, expires_at, revoked, created_by, created_at</sql>
+
+    <select id="findByCode" resultType="com.tongshe.pojo.entity.RoomInvite">
+        SELECT <include refid="cols"/> FROM room_invite WHERE code = #{code}
+    </select>
+
+    <select id="findCurrent" resultType="com.tongshe.pojo.entity.RoomInvite">
+        SELECT <include refid="cols"/> FROM room_invite
+        WHERE room_id = #{roomId} AND revoked = 0 AND expires_at &gt; #{now}
+        ORDER BY id DESC LIMIT 1
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO room_invite (room_id, code, expires_at, revoked, created_by, created_at)
+        VALUES (#{roomId}, #{code}, #{expiresAt}, #{revoked}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="revokeAll">
+        UPDATE room_invite SET revoked = 1 WHERE room_id = #{roomId} AND revoked = 0
+    </update>
+</mapper>
