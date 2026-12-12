@@ -17,5 +17,6 @@
     <select id="maxSequence" resultType="int">
         SELECT COALESCE(MAX(CAST(SUBSTRING(code, CHAR_LENGTH(#{prefix}) + 1) AS UNSIGNED)), 0)
         FROM expense WHERE room_id = #{roomId} AND code LIKE CONCAT(#{prefix}, '%')
+        FOR UPDATE
     </select>
 </mapper>

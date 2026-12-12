@@ -33,6 +33,7 @@ import com.tongshe.service.ExpenseService;
 import com.tongshe.service.RoomService;
 import com.tongshe.web.CurrentUser;
 import com.tongshe.web.RoomContext;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -125,7 +126,7 @@ public class ExpenseServiceImpl implements ExpenseService {
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
-        expenseMapper.insert(expense);
+        insertWithRetry(expense);
 
         in.shares().forEach((userId, amount) -> shareMapper.insert(ExpenseShare.builder()
                 .expenseId(expense.getId())
@@ -142,6 +143,24 @@ public class ExpenseServiceImpl implements ExpenseService {
         events.record(expense.getId(), EventType.CREATED, payload);
 
         return detail(expense.getId());
+    }
+
+    /**
+     * R12: retry once on a duplicate code. Caught here, inside the transaction, so it is not marked rollback-only (MySQL
+     * rolls back just the failed statement). A second duplicate is reported as a plain IllegalStateException so that
+     * IdempotencyService does not mistake it for a lost idempotency-key race.
+     */
+    private void insertWithRetry(Expense expense) {
+        try {
+            expenseMapper.insert(expense);
+        } catch (DuplicateKeyException first) {
+            expense.setCode(codeGenerator.next(expense.getRoomId(), expense.getOccurredOn()));
+            try {
+                expenseMapper.insert(expense);
+            } catch (DuplicateKeyException second) {
+                throw new IllegalStateException("Could not allocate an expense code", second);
+            }
+        }
     }
 
     @Override

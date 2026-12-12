@@ -11,6 +11,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.Instant;
+import java.util.concurrent.CompletableFuture;
+import org.springframework.transaction.support.TransactionTemplate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -26,6 +28,8 @@ class ExpenseCreateTest extends IntegrationTest {
 
     @Autowired
     Fixtures fx;
+    @Autowired
+    TransactionTemplate tx;
 
     long room;
     long lin;
@@ -394,5 +398,31 @@ class ExpenseCreateTest extends IntegrationTest {
                 .andExpect(jsonPath("$.errorCode").value("NOT_FOUND"));
         mvc.perform(get("/api/rooms/" + room + "/expenses/99999").header("Authorization", "Bearer " + linToken))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void create_concurrentSameMonth_bothGetDistinctCodes() throws Exception {
+        // B's repeatable-read snapshot is fixed before A commits -001; B must still see it when it takes the code.
+        String codeB = tx.execute(status -> {
+            jdbc.queryForObject("SELECT COUNT(*) FROM expense", Integer.class);
+            String codeA = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return create(equalBody("10.00", lin, zhou)).andExpect(status().isOk()).andReturn()
+                            .getResponse().getContentAsString();
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }).join();
+            assertThat(codeA).contains("E-202612-001");
+            try {
+                // MockMvc runs on this thread, so the service joins this transaction.
+                return create(equalBody("20.00", lin, zhou)).andExpect(status().isOk()).andReturn()
+                        .getResponse().getContentAsString();
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        assertThat(codeB).contains("E-202612-002");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM expense", Integer.class)).isEqualTo(2);
     }
 }
