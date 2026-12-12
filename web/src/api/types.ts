@@ -1,0 +1,286 @@
+// Mirrors server/tongshe-pojo VOs and enums. Amounts are 2-decimal strings, instants are ISO-8601 UTC
+// ("...Z") and calendar dates are "YYYY-MM-DD".
+
+export type Role = 'ADMIN' | 'MEMBER'
+export type MemberStatus = 'ACTIVE' | 'LEFT'
+export type ExpenseStatus = 'ACTIVE' | 'VOID'
+export type SplitMethod = 'EQUAL' | 'CUSTOM'
+export type Category = 'UTILITIES' | 'INTERNET' | 'SUPPLIES' | 'REPAIRS' | 'OTHER'
+export type ConfirmStatus = 'PENDING' | 'CONFIRMED' | 'DISPUTED'
+export type SharePaymentStatus = 'UNPAID' | 'PENDING_VERIFY' | 'SETTLED' | 'ADVANCED'
+export type PaymentStatus = 'PENDING_VERIFY' | 'VERIFIED' | 'REJECTED' | 'CANCELLED'
+export type PaymentMethod = 'WECHAT' | 'ALIPAY' | 'CASH' | 'OTHER'
+export type EventType =
+  | 'CREATED'
+  | 'UPDATED'
+  | 'CONFIRMED'
+  | 'DISPUTED'
+  | 'PAYMENT_SUBMITTED'
+  | 'PAYMENT_VERIFIED'
+  | 'PAYMENT_REJECTED'
+  | 'VOIDED'
+export type PaymentState = 'SETTLED' | 'PARTIAL' | 'UNPAID'
+
+export type ErrorCode =
+  | 'VALIDATION'
+  | 'INVALID_AMOUNT'
+  | 'SHARE_SUM_MISMATCH'
+  | 'SHARE_TOO_SMALL'
+  | 'FILE_TOO_LARGE'
+  | 'FILE_TYPE_NOT_ALLOWED'
+  | 'INVITE_INVALID'
+  | 'IDEMPOTENCY_KEY_REQUIRED'
+  | 'LOGIN_FAILED'
+  | 'UNAUTHORIZED'
+  | 'FORBIDDEN_ROOM'
+  | 'FORBIDDEN_ACTION'
+  | 'NOT_FOUND'
+  | 'ACCOUNT_TAKEN'
+  | 'ALREADY_MEMBER'
+  | 'VERSION_CONFLICT'
+  | 'EXPENSE_LOCKED'
+  | 'INVALID_STATE'
+  | 'IDEMPOTENCY_KEY_REUSED'
+  | 'INTERNAL'
+  | 'NETWORK' // client-side only: network failure or non-JSON response, status 0
+
+export type Money = string
+export type Instant = string
+export type LocalDate = string
+
+export interface PageResult<T> {
+  total: number
+  records: T[]
+}
+
+export interface UserVO {
+  id: number
+  name: string
+  account: string
+}
+export interface AuthResult {
+  token: string
+  user: UserVO
+}
+export interface JoinResultVO extends AuthResult {
+  roomId: number
+}
+export interface RoomBriefVO {
+  roomId: number
+  apartment: string
+  building: string
+  roomNo: string
+  role: Role
+}
+export interface MeVO {
+  id: number
+  name: string
+  account: string
+  rooms: RoomBriefVO[]
+}
+export interface InvitePreviewVO {
+  roomId: number
+  apartment: string
+  building: string
+  roomNo: string
+  adminName: string
+  memberCount: number
+}
+export interface InviteVO {
+  code: string
+  expiresAt: Instant
+}
+export interface MemberVO {
+  userId: number
+  name: string
+  role: Role
+  joinedAt: Instant
+}
+export interface RoomVO {
+  id: number
+  apartment: string
+  building: string
+  roomNo: string
+  timezone: string
+  myRole: Role
+  members: MemberVO[]
+}
+
+export interface AttachmentVO {
+  id: number
+  fileName: string
+  contentType: string
+  size: number
+}
+/** `url` may be relative (`/local-files/...`) in local dev. */
+export interface AttachmentLinkVO extends AttachmentVO {
+  url: string
+  expiresAt: Instant
+}
+
+export interface PersonVO {
+  id: number
+  name: string
+}
+export interface PaymentVO {
+  id: number
+  amount: Money
+  payeeName: string
+  paidAt: Instant
+  method: PaymentMethod
+  status: PaymentStatus
+}
+export interface ShareVO {
+  shareId: number
+  userId: number
+  name: string
+  amount: Money
+  confirmStatus: ConfirmStatus
+  paymentStatus: SharePaymentStatus
+  isPayer: boolean
+  activePayment: PaymentVO | null
+}
+export interface EventVO {
+  id: number
+  type: EventType
+  actorName: string
+  payload: Record<string, unknown>
+  createdAt: Instant
+}
+export interface PermissionsVO {
+  canConfirm: boolean
+  canDispute: boolean
+  canPay: boolean
+  canEdit: boolean
+  canEditAmounts: boolean
+  canVoid: boolean
+  verifiablePaymentIds: number[]
+}
+
+export interface ExpenseListItemVO {
+  id: number
+  code: string
+  title: string
+  category: Category
+  totalAmount: Money
+  payerId: number
+  payerName: string
+  occurredOn: LocalDate
+  status: ExpenseStatus
+  myShare: Money | null
+  myConfirmStatus: ConfirmStatus | null
+  myPaymentStatus: SharePaymentStatus | null
+  confirmedCount: number
+  participantCount: number
+  allConfirmed: boolean
+  // NOTE: the contract lists `paymentState` here, but the Java ExpenseListItemVO has no such field.
+}
+
+export interface ExpenseDetailVO {
+  id: number
+  code: string
+  title: string
+  category: Category
+  totalAmount: Money
+  payer: PersonVO
+  occurredOn: LocalDate
+  note: string | null
+  attachment: AttachmentVO | null
+  splitMethod: SplitMethod
+  version: number
+  status: ExpenseStatus
+  voidReason: string | null
+  createdBy: PersonVO
+  createdAt: Instant
+  confirmedCount: number
+  participantCount: number
+  allConfirmed: boolean
+  paymentState: PaymentState
+  shares: ShareVO[]
+  events: EventVO[]
+  permissions: PermissionsVO
+}
+
+export interface SummaryVO {
+  month: string
+  totalAmount: Money
+  expenseCount: number
+  activeMemberCount: number
+  perPerson: Money
+  myShare: Money
+  mySettled: Money
+  myToPay: Money
+  myPendingVerify: Money
+  outstandingToConfirmCount: number
+  outstandingToPay: Money
+  outstandingPendingVerify: Money
+}
+export interface ToConfirmItem {
+  expenseId: number
+  title: string
+  myShare: Money
+}
+export interface ToVerifyItem {
+  paymentId: number
+  expenseId: number
+  title: string
+  fromName: string
+  amount: Money
+}
+export interface ActivityItem {
+  type: string
+  actorName: string
+  expenseId: number
+  expenseTitle: string
+  payload: Record<string, unknown>
+  createdAt: Instant
+}
+export interface OverviewVO {
+  summary: SummaryVO
+  toConfirm: ToConfirmItem[]
+  toVerify: ToVerifyItem[]
+  recentExpenses: ExpenseListItemVO[]
+  activity: ActivityItem[]
+}
+
+// Request payloads
+export interface LoginDTO {
+  account: string
+  password: string
+}
+export interface JoinDTO {
+  name: string
+  account: string
+  password: string
+}
+export interface ExpenseUpsertDTO {
+  title: string
+  amount: Money
+  category: Category
+  payerId: number
+  occurredOn: LocalDate
+  note?: string
+  attachmentId?: number
+  splitMethod: SplitMethod
+  participants: { userId: number; amount?: Money }[]
+}
+export interface ExpenseUpdateDTO extends ExpenseUpsertDTO {
+  version: number
+}
+export interface RecordPaymentDTO {
+  version: number
+  paidAt: Instant
+  method: PaymentMethod
+  attachmentId?: number
+  acknowledged: true
+}
+
+export type ExpenseTab = 'all' | 'toConfirm' | 'unsettled'
+export interface ExpenseListQuery {
+  tab?: ExpenseTab
+  month?: string
+  q?: string
+  includeVoid?: boolean
+  page?: number
+  pageSize?: number
+}
