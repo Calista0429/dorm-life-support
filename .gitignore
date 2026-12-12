@@ -25,3 +25,6 @@
 
 # Dev-only local file store (profile local-storage)
 .local-storage/
+
+# Walkthrough screenshots (web/scripts/walkthrough.mjs)
+web/.walkthrough/

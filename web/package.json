@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "test": "vitest --run",
     "lint": "oxlint",
+    "walkthrough": "node scripts/walkthrough.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
