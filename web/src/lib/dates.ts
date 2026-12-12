@@ -61,3 +61,17 @@ export function activityStamp(instant: string, timeZone: string, now: Date = new
 export function todayIn(timeZone: string, now: Date = new Date()): string {
   return dayKey(now, timeZone)
 }
+
+/** Instant -> "12/09 09:10" in the given timezone. */
+export function monthDayTime(instant: string, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(instant))
+  const get = (type: string) => parts.find((p) => p.type === type)!.value
+  return `${get('month')}/${get('day')} ${get('hour')}:${get('minute')}`
+}
+
+/** Timeline stamp: within a minute -> "Just now", otherwise "12/09 09:10". */
+export function eventStamp(instant: string, timeZone: string, now: Date = new Date()): string {
+  return Math.abs(now.getTime() - new Date(instant).getTime()) < 60_000 ? 'Just now' : monthDayTime(instant, timeZone)
+}

@@ -1,0 +1,325 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { Route, Routes, useLocation } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ToastProvider } from '../../components/ui/Toast'
+import { fail, ok } from '../../test/handlers'
+import { renderApp } from '../../test/render'
+import { server } from '../../test/server'
+import { ExpenseDetailPage } from './ExpenseDetailPage'
+
+function Probe() {
+  const { pathname, search } = useLocation()
+  return <p data-testid="url">{pathname + search}</p>
+}
+function Screen() {
+  return (
+    <ToastProvider>
+      <Routes>
+        <Route path="expenses/:id" element={<ExpenseDetailPage />} />
+        <Route path="*" element={<Probe />} />
+      </Routes>
+    </ToastProvider>
+  )
+}
+const renderDetail = (id: string | number) => renderApp(<Screen />, { route: `/rooms/1/expenses/${id}`, path: '/rooms/:roomId/*' })
+
+type Seen = { body: unknown; key: string | null }
+function spy(path: string, respond?: (n: number) => Response | Promise<Response>) {
+  const seen: Seen[] = []
+  server.use(
+    http.post(`*/api/rooms/1/${path}`, async ({ request }) => {
+      let body: unknown = null
+      try {
+        body = await request.clone().json()
+      } catch {
+        /* no body */
+      }
+      seen.push({ body, key: request.headers.get('Idempotency-Key') })
+      if (respond) return respond(seen.length)
+      return undefined as never // fall through to the default mock
+    }),
+  )
+  return seen
+}
+
+afterEach(() => vi.restoreAllMocks())
+
+describe('pending share (Electricity #1)', () => {
+  it('shows the confirm and concern actions with my amount, and no Remind', async () => {
+    renderDetail(1)
+    expect(await screen.findByRole('button', { name: 'Confirm my ¥ 62.15 share' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Raise a concern' })).toBeInTheDocument()
+    expect(screen.queryByText(/remind/i)).not.toBeInTheDocument()
+    expect(screen.getByText('2/4 confirmed')).toBeInTheDocument()
+    expect(screen.getByText('Lin Xiao (me)')).toBeInTheDocument()
+    expect(screen.getByText(/Zhou Yu · Paid upfront/)).toBeInTheDocument()
+  })
+
+  it('confirms with {version} and shows the confirmed treatment (Figma 16:1048)', async () => {
+    const seen = spy('expenses/1/confirm')
+    renderDetail(1)
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm my ¥ 62.15 share' }))
+    expect(await screen.findByText('Share confirmed. Record your payment after transferring the money.')).toBeInTheDocument()
+    expect(seen.map((s) => s.body)).toEqual([{ version: 1 }])
+    expect(screen.queryByRole('button', { name: /Confirm my/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Record payment' })).toHaveAttribute('href', '/rooms/1/expenses/1/pay')
+    expect(screen.getByText('3/4 confirmed')).toBeInTheDocument()
+    expect(screen.getByText('Lin Xiao confirmed their share')).toBeInTheDocument()
+    expect(screen.getByText('Just now')).toBeInTheDocument()
+  })
+
+  it('sends one request on a double click and disables the button while pending', async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((r) => (release = r))
+    const seen = spy('expenses/1/confirm', async () => {
+      await gate
+      return fail(500, 'INTERNAL', 'boom')
+    })
+    renderDetail(1)
+    const btn = await screen.findByRole('button', { name: 'Confirm my ¥ 62.15 share' })
+    await userEvent.dblClick(btn)
+    await waitFor(() => expect(seen).toHaveLength(1))
+    expect(screen.getByRole('button', { name: /Submitting/ })).toBeDisabled()
+    release()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm my ¥ 62.15 share' })).toBeEnabled())
+    expect(seen).toHaveLength(1)
+  })
+
+  it('shows the Expense updated card on a stale 409 and View latest refetches and hides it', async () => {
+    spy('expenses/1/confirm', () => fail(409, 'VERSION_CONFLICT', 'stale'))
+    renderDetail(1)
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirm my ¥ 62.15 share' }))
+    expect(await screen.findByRole('heading', { name: 'Expense updated' })).toBeInTheDocument()
+    let gets = 0
+    server.use(http.get('*/api/rooms/1/expenses/1', () => (gets++, undefined as never)))
+    await userEvent.click(screen.getByRole('button', { name: 'View latest expense' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Expense updated' })).not.toBeInTheDocument())
+    expect(gets).toBeGreaterThan(0)
+  })
+})
+
+describe('raise a concern', () => {
+  it('needs a trimmed 1-200 char reason, counts live, sends {version, reason}, and logs the event', async () => {
+    const seen = spy('expenses/1/dispute')
+    renderDetail(1)
+    const trigger = await screen.findByRole('button', { name: 'Raise a concern' })
+    await userEvent.click(trigger)
+    const dialog = await screen.findByRole('dialog')
+    const submit = within(dialog).getByRole('button', { name: 'Send concern' })
+    expect(submit).toBeDisabled()
+    const box = within(dialog).getByLabelText('Reason')
+    await userEvent.type(box, '   ')
+    expect(submit).toBeDisabled()
+    await userEvent.clear(box)
+    await userEvent.type(box, ' Amount looks too high ')
+    expect(within(dialog).getByText('21/200')).toBeInTheDocument()
+    await userEvent.click(submit)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(seen.map((s) => s.body)).toEqual([{ version: 1, reason: 'Amount looks too high' }])
+    expect(await screen.findByText('Lin Xiao raised a concern')).toBeInTheDocument()
+    expect(screen.getByText('Reason: Amount looks too high')).toBeInTheDocument()
+    expect(screen.getByText('Concern raised')).toBeInTheDocument()
+  })
+
+  it('caps at 200 characters', async () => {
+    renderDetail(1)
+    await userEvent.click(await screen.findByRole('button', { name: 'Raise a concern' }))
+    const box = await screen.findByLabelText('Reason')
+    await userEvent.click(box)
+    await userEvent.paste('x'.repeat(201))
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Send concern' })).toBeDisabled()
+    expect(screen.getByText('201/200')).toBeInTheDocument()
+  })
+
+  it('Cancel and Esc close without sending; focus returns to the trigger', async () => {
+    const seen = spy('expenses/1/dispute')
+    renderDetail(1)
+    const trigger = await screen.findByRole('button', { name: 'Raise a concern' })
+    await userEvent.click(trigger)
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await userEvent.click(trigger)
+    await screen.findByRole('dialog')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(trigger).toHaveFocus()
+    expect(seen).toHaveLength(0)
+  })
+
+  it('keeps the dialog open and shows a server VALIDATION error inline', async () => {
+    spy('expenses/1/dispute', () => fail(400, 'VALIDATION', 'Reason must be 1-200 characters'))
+    renderDetail(1)
+    await userEvent.click(await screen.findByRole('button', { name: 'Raise a concern' }))
+    await userEvent.type(await screen.findByLabelText('Reason'), 'nope')
+    await userEvent.click(screen.getByRole('button', { name: 'Send concern' }))
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('Reason must be 1-200 characters')
+  })
+})
+
+describe('confirmed and unpaid (Figma 16:1048 fixture #7)', () => {
+  it('shows Record payment linking to /pay, with no confirm button', async () => {
+    renderDetail(7)
+    expect(await screen.findByRole('link', { name: 'Record payment' })).toHaveAttribute('href', '/rooms/1/expenses/7/pay')
+    expect(screen.queryByRole('button', { name: /Confirm my/ })).not.toBeInTheDocument()
+    expect(screen.getByText('3/4 confirmed')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to expenses' })).toHaveAttribute('href', '/rooms/1/expenses')
+  })
+})
+
+describe('payee view (#6)', () => {
+  it('shows payment method and status on the row, plus Verify received and Reject only on that row', async () => {
+    renderDetail(6)
+    await screen.findByText('Cleaning supplies')
+    expect(screen.getByText(/WeChat transfer \(external\)/)).toBeInTheDocument()
+    expect(screen.getByText('Awaiting verification')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /Verify received/ })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: /Reject/ })).toHaveLength(1)
+  })
+
+  it('verifies with an Idempotency-Key and shows the settled share', async () => {
+    const seen = spy('payments/61/verify')
+    renderDetail(6)
+    await userEvent.click(await screen.findByRole('button', { name: /Verify received/ }))
+    expect(await screen.findByText('Settled')).toBeInTheDocument()
+    expect(seen).toHaveLength(1)
+    expect(seen[0].key).toMatch(/^[0-9a-f-]{36}$/)
+    expect(screen.queryByRole('button', { name: /Verify received/ })).not.toBeInTheDocument()
+  })
+
+  it('reuses the key on a retry after a network failure, and rotates it after a definitive 4xx', async () => {
+    const seen = spy('payments/61/verify', (n) =>
+      n === 1 ? HttpResponse.error() : n === 2 ? fail(403, 'FORBIDDEN_ACTION', 'nope') : fail(500, 'INTERNAL', 'x'),
+    )
+    renderDetail(6)
+    const click = async () => userEvent.click(await screen.findByRole('button', { name: /Verify received/ }))
+    await click()
+    await waitFor(() => expect(seen).toHaveLength(1))
+    await waitFor(() => expect(screen.getByRole('button', { name: /Verify received/ })).toBeEnabled())
+    await click()
+    await waitFor(() => expect(seen).toHaveLength(2))
+    expect(seen[1].key).toBe(seen[0].key)
+    await waitFor(() => expect(screen.getByRole('button', { name: /Verify received/ })).toBeEnabled())
+    await click()
+    await waitFor(() => expect(seen).toHaveLength(3))
+    expect(seen[2].key).not.toBe(seen[1].key)
+  })
+
+  it('toasts "Already handled" and refetches on INVALID_STATE', async () => {
+    spy('payments/61/verify', () => fail(409, 'INVALID_STATE', 'done'))
+    renderDetail(6)
+    await userEvent.click(await screen.findByRole('button', { name: /Verify received/ }))
+    expect(await screen.findByText('Already handled. Showing the latest.')).toBeInTheDocument()
+  })
+
+  it('Reject needs a reason and sends {reason}', async () => {
+    const seen = spy('payments/61/reject')
+    renderDetail(6)
+    await userEvent.click(await screen.findByRole('button', { name: /Reject/ }))
+    const dialog = await screen.findByRole('dialog')
+    const submit = within(dialog).getByRole('button', { name: 'Reject payment' })
+    expect(submit).toBeDisabled()
+    await userEvent.type(within(dialog).getByLabelText('Reason'), 'Not received')
+    await userEvent.click(submit)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(seen.map((s) => s.body)).toEqual([{ reason: 'Not received' }])
+    expect(await screen.findByText('Reason: Not received')).toBeInTheDocument()
+  })
+})
+
+describe('creator view and void', () => {
+  it('links Edit to /edit and voids with {reason} only, then shows the banner and Copy as new expense', async () => {
+    const seen = spy('expenses/6/void')
+    renderDetail(6)
+    expect(await screen.findByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/rooms/1/expenses/6/edit')
+    await userEvent.click(screen.getByRole('button', { name: 'Void' }))
+    const dialog = await screen.findByRole('dialog')
+    const submit = within(dialog).getByRole('button', { name: 'Void expense' })
+    expect(submit).toBeDisabled()
+    await userEvent.type(within(dialog).getByLabelText('Reason'), 'Entered twice')
+    await userEvent.click(submit)
+    expect(await screen.findByText('This expense was voided: Entered twice. Settle any payments already made directly in WeChat.')).toBeInTheDocument()
+    expect(seen.map((s) => s.body)).toEqual([{ reason: 'Entered twice' }])
+    expect(screen.getByText('Voided')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Void' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Verify received|Reject/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Copy as new expense' })).toHaveAttribute('href', '/rooms/1/expenses/new?copyFrom=6')
+  })
+
+  it('a loaded voided expense hides every action but Copy as new expense', async () => {
+    renderDetail(5)
+    expect(await screen.findByText(/This expense was voided: Entered twice\./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Copy as new expense' })).toHaveAttribute('href', '/rooms/1/expenses/new?copyFrom=5')
+    expect(screen.queryByRole('button', { name: /Confirm|concern|Void|Verify|Reject/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('receipt card', () => {
+  it('shows file name, size and a thumbnail from the presigned url', async () => {
+    renderDetail(6)
+    expect(await screen.findByText('electricity-bill.jpg')).toBeInTheDocument()
+    expect(screen.getByText('1.2 MB')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Receipt electricity-bill.jpg' })).toHaveAttribute('src', 'https://files.example.test/receipt.jpg?sig=fresh'))
+  })
+
+  it('View original receipt opens a window synchronously then points it at a fresh url', async () => {
+    const fake = { location: { href: '' }, opener: 'x', close: vi.fn() }
+    const open = vi.spyOn(window, 'open').mockReturnValue(fake as unknown as Window)
+    renderDetail(6)
+    await userEvent.click(await screen.findByRole('button', { name: 'View original receipt' }))
+    expect(open).toHaveBeenCalledWith('', '_blank')
+    await waitFor(() => expect(fake.location.href).toBe('https://files.example.test/receipt.jpg?sig=fresh'))
+    expect(fake.opener).toBeNull()
+    expect(fake.close).not.toHaveBeenCalled()
+  })
+
+  it('closes the window and toasts when the fetch fails', async () => {
+    const fake = { location: { href: '' }, opener: 'x', close: vi.fn() }
+    vi.spyOn(window, 'open').mockReturnValue(fake as unknown as Window)
+    renderDetail(6)
+    await screen.findByText('electricity-bill.jpg')
+    server.use(http.get('*/api/rooms/1/attachments/55', () => fail(500, 'INTERNAL', 'x')))
+    await userEvent.click(screen.getByRole('button', { name: 'View original receipt' }))
+    await waitFor(() => expect(fake.close).toHaveBeenCalled())
+    expect(await screen.findByText("Couldn't open the receipt")).toBeInTheDocument()
+  })
+
+  it('says so when there is no receipt', async () => {
+    renderDetail(1)
+    expect(await screen.findByText('No receipt attached.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'View original receipt' })).not.toBeInTheDocument()
+  })
+})
+
+describe('timeline', () => {
+  it('lists events with eventText in the room timezone', async () => {
+    renderDetail(6)
+    expect(await screen.findByText('Chen Yi recorded a payment')).toBeInTheDocument()
+    expect(screen.getByText('Lin Xiao added this expense')).toBeInTheDocument()
+    expect(screen.getByText('12/10 09:00')).toBeInTheDocument() // 2026-12-10T01:00Z in Asia/Shanghai
+  })
+})
+
+describe('states', () => {
+  it('shows a calm not-found for 404 with a link back to Expenses', async () => {
+    renderDetail(999)
+    expect(await screen.findByText("This expense doesn't exist or isn't in this room.")).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to expenses' })).toHaveAttribute('href', '/rooms/1/expenses')
+  })
+
+  it('treats a malformed id the same way without requesting anything', async () => {
+    let requested = false
+    server.use(http.get('*/api/rooms/1/expenses/:id', () => ((requested = true), ok(null))))
+    renderDetail('12abc')
+    expect(await screen.findByText("This expense doesn't exist or isn't in this room.")).toBeInTheDocument()
+    expect(requested).toBe(false)
+  })
+
+  it('shows loadFailed on a read error with no data', async () => {
+    server.use(http.get('*/api/rooms/1/expenses/1', () => fail(500, 'INTERNAL', 'x')))
+    renderDetail(1)
+    expect(await screen.findByRole('heading', { name: "Couldn't load this page" }, { timeout: 4000 })).toBeInTheDocument()
+  })
+})

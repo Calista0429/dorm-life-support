@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
+import { resetMockState } from './handlers'
 import { server } from './server'
 
 // jsdom lacks ResizeObserver, which Radix popper-based components (Tooltip, Select, Popover) use.
@@ -17,6 +18,7 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   cleanup()
   server.resetHandlers()
+  resetMockState()
   localStorage.clear()
   sessionStorage.clear()
 })

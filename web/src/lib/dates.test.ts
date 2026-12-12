@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { longDate, monthLabel, shortDate, time, todayIn } from './dates'
+import { eventStamp, longDate, monthLabel, shortDate, time, todayIn } from './dates'
 
 describe('dates', () => {
   it('formats in the given timezone across the month boundary', () => {
@@ -37,5 +37,16 @@ describe('todayIn', () => {
     const now = new Date('2026-12-09T16:30:00Z')
     expect(todayIn('Asia/Shanghai', now)).toBe('2026-12-10')
     expect(todayIn('UTC', now)).toBe('2026-12-09')
+  })
+})
+
+describe('eventStamp', () => {
+  const now = new Date('2026-12-10T02:00:00Z')
+  it('formats MM/DD HH:mm in the zone', () => {
+    expect(eventStamp('2026-12-10T01:00:00Z', 'Asia/Shanghai', now)).toBe('12/10 09:00')
+    expect(eventStamp('2026-12-09T17:00:00Z', 'Asia/Shanghai', now)).toBe('12/10 01:00')
+  })
+  it('says Just now within a minute', () => {
+    expect(eventStamp('2026-12-10T01:59:30Z', 'Asia/Shanghai', now)).toBe('Just now')
   })
 })

@@ -9,6 +9,7 @@ import { AppShell } from './components/layout/AppShell'
 import { ToastProvider } from './components/ui/Toast'
 import { JoinPage } from './features/auth/JoinPage'
 import { LoginPage } from './features/auth/LoginPage'
+import { ExpenseDetailPage } from './features/expenses/ExpenseDetailPage'
 import { ExpenseCreatedPage } from './features/expenses/ExpenseCreatedPage'
 import { ExpenseFormPage } from './features/expenses/ExpenseFormPage'
 import { LedgerPage } from './features/expenses/LedgerPage'
@@ -46,10 +47,11 @@ export default function App() {
                 <Route path="/rooms/:roomId" element={<AppShell />}>
                   <Route index element={<OverviewPage />} />
                   <Route path="expenses" element={<LedgerPage />} />
-                  {/* Registered before any `expenses/:id` route (task 19) so `new` is never read as an id. */}
+                  {/* Specific routes stay above `expenses/:id` so `new` is never read as an id. */}
                   <Route path="expenses/new" element={<ExpenseFormPage mode="create" />} />
                   <Route path="expenses/:id/edit" element={<ExpenseFormPage mode="edit" />} />
                   <Route path="expenses/:id/created" element={<ExpenseCreatedPage />} />
+                  <Route path="expenses/:id" element={<ExpenseDetailPage />} />
                   <Route path="*" element={<PagePlaceholder />} />
                 </Route>
               </Route>

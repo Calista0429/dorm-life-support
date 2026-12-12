@@ -8,6 +8,7 @@ import type {
   MemberVO,
   OverviewVO,
   PaymentState,
+  PaymentVO,
   RoomVO,
   ShareVO,
   SharePaymentStatus,
@@ -120,7 +121,8 @@ function detail(s: Spec): ExpenseDetailVO {
     paymentState: item.paymentState, shares: sh,
     events: [{ id: s.id, type: 'CREATED', actorName: payer.name, payload: {}, createdAt: s.createdAt }],
     permissions: {
-      canConfirm: mineIsPending, canDispute: mineIsPending, canPay: false, canEdit: false,
+      canConfirm: mineIsPending, canDispute: mineIsPending,
+      canPay: sh.some((x) => x.userId === 1 && !x.isPayer && x.confirmStatus === 'CONFIRMED' && x.paymentStatus === 'UNPAID'), canEdit: false,
       canEditAmounts: false, canVoid: false, verifiablePaymentIds: [],
     },
   }
@@ -166,3 +168,39 @@ export const overview: OverviewVO = {
     createdAt: `${e.occurredOn}T02:00:00Z`,
   })),
 }
+
+// ---- Expense-detail scenarios (Task 19). Frontend-only: not in the backend DesignSample. ----
+
+/** Figma 16:1048: I have confirmed, one roommate is still pending, and I can record a payment. */
+export const confirmedByMe: ExpenseDetailVO = detail({ id: 7, code: 'E-202612-007', title: 'December electricity', category: 'UTILITIES', total: '248.60', each: '62.15', payerId: 2, occurredOn: '2026-12-09', createdAt: '2026-12-09T01:10:00Z', confirmed: [1, 2, 3], settled: [] })
+
+const pendingPayment: PaymentVO = { id: 61, amount: '62.15', payeeName: 'Lin Xiao', paidAt: '2026-12-10T01:00:00Z', method: 'WECHAT', status: 'PENDING_VERIFY' }
+
+/** I am the payer and the creator; Chen Yi's payment is waiting for me to verify. Has an image receipt. */
+export const payeeView: ExpenseDetailVO = (() => {
+  const base = detail({ id: 6, code: 'E-202612-006', title: 'Cleaning supplies', category: 'SUPPLIES', total: '248.60', each: '62.15', payerId: 1, occurredOn: '2026-12-08', createdAt: '2026-12-08T01:10:00Z', confirmed: [1, 2, 3, 4], settled: [] })
+  const sh = base.shares.map((x) =>
+    x.userId === 3 ? { ...x, paymentStatus: 'PENDING_VERIFY' as const, activePayment: pendingPayment } : x,
+  )
+  return {
+    ...base, shares: sh, paymentState: 'UNPAID', allConfirmed: true, confirmedCount: 4,
+    attachment: { id: 55, fileName: 'electricity-bill.jpg', contentType: 'image/jpeg', size: 1_258_291 },
+    events: [
+      { id: 62, type: 'PAYMENT_SUBMITTED', actorName: 'Chen Yi', payload: { amount: '62.15' }, createdAt: '2026-12-10T01:00:00Z' },
+      ...base.events,
+    ],
+    permissions: { canConfirm: false, canDispute: false, canPay: false, canEdit: true, canEditAmounts: false, canVoid: true, verifiablePaymentIds: [61] },
+  }
+})()
+
+/** A voided expense (list row id 5). */
+export const voidedDetail: ExpenseDetailVO = (() => {
+  const base = detail({ id: 5, code: 'E-202612-005', title: 'Broken kettle', category: 'OTHER', total: '40.00', each: '10.00', payerId: 3, occurredOn: '2026-12-02', createdAt: '2026-12-02T02:00:00Z', confirmed: [3], settled: [] })
+  return {
+    ...base, status: 'VOID', voidReason: 'Entered twice',
+    events: [{ id: 51, type: 'VOIDED', actorName: 'Chen Yi', payload: { reason: 'Entered twice' }, createdAt: '2026-12-03T02:00:00Z' }, ...base.events],
+    permissions: { canConfirm: false, canDispute: false, canPay: false, canEdit: false, canEditAmounts: false, canVoid: false, verifiablePaymentIds: [] },
+  }
+})()
+
+export const detailScenarios: ExpenseDetailVO[] = [confirmedByMe, payeeView, voidedDetail]

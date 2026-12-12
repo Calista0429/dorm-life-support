@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import type { ExpenseDetailVO, ExpenseListItemVO, ExpenseUpsertDTO, ShareVO } from '../api/types'
 import { equalSplit } from '../lib/split'
-import { expenseDetails, expenseList, INVITE_CODE, invitePreview, me, members, overview, room, ROOM_ID, summary, voidedExpense } from './fixtures'
+import { detailScenarios, expenseDetails, expenseList, INVITE_CODE, invitePreview, me, members, overview, room, ROOM_ID, summary, voidedExpense } from './fixtures'
 
 export const ok = <T,>(data: T) => HttpResponse.json({ code: 1, msg: null, errorCode: null, data })
 export const fail = (status: number, errorCode: string, msg: string) =>
@@ -53,7 +53,78 @@ function saveFromDto(id: number, dto: ExpenseUpsertDTO, version: number): Expens
   return detail
 }
 
+/** Expense details changed by the mock confirm/dispute/void/verify/reject endpoints; cleared between tests. */
+const mutated = new Map<number, ExpenseDetailVO>()
+export const resetMockState = () => {
+  mutated.clear()
+  eventSeq = 1000
+}
+let eventSeq = 1000
+const lookup = (id: number) =>
+  mutated.get(id) ?? savedExpenses.get(id) ?? [...expenseDetails, ...detailScenarios].find((e) => e.id === id)
+const PAYEE_PAYMENT = /payments\/(\d+)\/(verify|reject)/
+
+function change(d: ExpenseDetailVO, type: ExpenseDetailVO['events'][number]['type'], payload: Record<string, unknown>, patch: Partial<ExpenseDetailVO>): ExpenseDetailVO {
+  const next: ExpenseDetailVO = {
+    ...d, ...patch,
+    events: [{ id: eventSeq++, type, actorName: 'Lin Xiao', payload, createdAt: new Date().toISOString() }, ...d.events],
+  }
+  next.confirmedCount = next.shares.filter((s) => s.confirmStatus === 'CONFIRMED').length
+  next.allConfirmed = next.confirmedCount === next.participantCount
+  mutated.set(d.id, next)
+  return next
+}
+const noActions = { canConfirm: false, canDispute: false, canPay: false, canEdit: false, canEditAmounts: false, canVoid: false, verifiablePaymentIds: [] }
+
+const mutations = [
+  http.post(`${base}/expenses/:id/confirm`, async ({ request, params }) => {
+    const d = lookup(Number(params.id))
+    if (!d) return fail(404, 'NOT_FOUND', 'Not found')
+    const { version } = (await request.json()) as { version: number }
+    if (version !== d.version) return fail(409, 'VERSION_CONFLICT', 'This expense was updated. Review the latest version.')
+    const shares = d.shares.map((s) => (s.userId === 1 ? { ...s, confirmStatus: 'CONFIRMED' as const } : s))
+    const mine = shares.find((s) => s.userId === 1)!
+    return ok(change(d, 'CONFIRMED', {}, { shares, permissions: { ...d.permissions, canConfirm: false, canDispute: false, canPay: !mine.isPayer && mine.paymentStatus === 'UNPAID' } }))
+  }),
+  http.post(`${base}/expenses/:id/dispute`, async ({ request, params }) => {
+    const d = lookup(Number(params.id))
+    if (!d) return fail(404, 'NOT_FOUND', 'Not found')
+    const { version, reason } = (await request.json()) as { version: number; reason: string }
+    if (version !== d.version) return fail(409, 'VERSION_CONFLICT', 'This expense was updated. Review the latest version.')
+    const shares = d.shares.map((s) => (s.userId === 1 ? { ...s, confirmStatus: 'DISPUTED' as const } : s))
+    return ok(change(d, 'DISPUTED', { reason }, { shares, permissions: { ...d.permissions, canDispute: false } }))
+  }),
+  http.post(`${base}/expenses/:id/void`, async ({ request, params }) => {
+    const d = lookup(Number(params.id))
+    if (!d) return fail(404, 'NOT_FOUND', 'Not found')
+    const { reason } = (await request.json()) as { reason: string }
+    return ok(change(d, 'VOIDED', { reason }, { status: 'VOID', voidReason: reason, permissions: noActions }))
+  }),
+  http.post(new RegExp(`/api/rooms/${ROOM_ID}/payments/\\d+/(verify|reject)$`), async ({ request }) => {
+    const [, idStr, action] = PAYEE_PAYMENT.exec(new URL(request.url).pathname)!
+    const paymentId = Number(idStr)
+    const d = [...expenseDetails, ...detailScenarios, ...mutated.values()].map((e) => mutated.get(e.id) ?? e).find((e) => e.shares.some((s) => s.activePayment?.id === paymentId))
+    const share = d?.shares.find((s) => s.activePayment?.id === paymentId)
+    if (!d || !share || share.activePayment?.status !== 'PENDING_VERIFY') return fail(409, 'INVALID_STATE', 'This payment was already handled.')
+    const verify = action === 'verify'
+    const shares = d.shares.map((s) =>
+      s.shareId !== share.shareId ? s
+        : verify ? { ...s, paymentStatus: 'SETTLED' as const, activePayment: { ...s.activePayment!, status: 'VERIFIED' as const } }
+        : { ...s, paymentStatus: 'UNPAID' as const, activePayment: null },
+    )
+    const reason = verify ? undefined : ((await request.json()) as { reason: string }).reason
+    const settled = shares.every((s) => s.paymentStatus === 'SETTLED' || s.paymentStatus === 'ADVANCED')
+    return ok(change(d, verify ? 'PAYMENT_VERIFIED' : 'PAYMENT_REJECTED', verify ? { amount: share.amount } : { reason }, {
+      shares, paymentState: settled ? 'SETTLED' : d.paymentState, permissions: { ...d.permissions, verifiablePaymentIds: d.permissions.verifiablePaymentIds.filter((x) => x !== paymentId) },
+    }))
+  }),
+  http.get(`${base}/attachments/:id`, ({ params }) =>
+    ok({ id: Number(params.id), fileName: 'electricity-bill.jpg', contentType: 'image/jpeg', size: 1_258_291, url: 'https://files.example.test/receipt.jpg?sig=fresh', expiresAt: new Date(Date.now() + 600_000).toISOString() }),
+  ),
+]
+
 export const handlers = [
+  ...mutations,
   http.post('*/api/auth/login', () => ok({ token: 'test-token', user: { id: me.id, name: me.name, account: me.account } })),
   http.get('*/api/me', () => ok(me)),
   http.get('*/api/invites/:code', ({ params }) =>
@@ -78,7 +149,7 @@ export const handlers = [
     return ok(saveFromDto(Number(params.id), body, body.version + 1))
   }),
   http.get(`${base}/expenses/:id`, ({ params }) => {
-    const found = savedExpenses.get(Number(params.id)) ?? expenseDetails.find((e) => e.id === Number(params.id))
+    const found = lookup(Number(params.id))
     return found ? ok(found) : fail(404, 'NOT_FOUND', 'Not found')
   }),
 ]

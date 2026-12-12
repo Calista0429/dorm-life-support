@@ -10,6 +10,7 @@ export function Dialog({
   description,
   children,
   footer,
+  onCloseAutoFocus,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -17,6 +18,8 @@ export function Dialog({
   description?: string
   children?: ReactNode
   footer?: ReactNode
+  /** For dialogs opened without a Radix Trigger: Radix then has nothing to return focus to, so the caller does. */
+  onCloseAutoFocus?: (event: Event) => void
 }) {
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -24,6 +27,7 @@ export function Dialog({
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-nav/40" />
         <RadixDialog.Content
           className="fixed top-1/2 left-1/2 z-50 w-[calc(100vw-32px)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 rounded-panel border border-line bg-paper p-6 shadow-xl"
+          onCloseAutoFocus={onCloseAutoFocus}
           {...(description ? {} : { 'aria-describedby': undefined })}
         >
           <RadixDialog.Title className="pr-8 text-[19px] leading-[29px] font-bold text-ink">{title}</RadixDialog.Title>
