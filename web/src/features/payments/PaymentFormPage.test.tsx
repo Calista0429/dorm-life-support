@@ -77,7 +77,7 @@ describe('record payment form (Figma 16:1312)', () => {
     expect(seen[0].body).not.toHaveProperty('attachmentId')
     const paidAt = Date.parse(seen[0].body.paidAt as string)
     expect(Math.abs(Date.now() - paidAt)).toBeLessThan(5 * 60_000)
-    expect(await screen.findByText('¥62.15 · Awaiting receipt confirmation')).toBeInTheDocument()
+    expect(await screen.findByText('¥ 62.15 · Awaiting receipt confirmation')).toBeInTheDocument()
     expect(screen.getByText('Awaiting verification')).toBeInTheDocument()
   })
 
@@ -224,6 +224,6 @@ describe('end to end', () => {
     expect(await screen.findByRole('heading', { name: 'Record an external payment' })).toBeInTheDocument()
     await tick()
     await userEvent.click(submit())
-    expect(await screen.findByText('¥62.15 · Awaiting receipt confirmation')).toBeInTheDocument()
+    expect(await screen.findByText('¥ 62.15 · Awaiting receipt confirmation')).toBeInTheDocument()
   })
 })

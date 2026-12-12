@@ -1,12 +1,11 @@
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { ApiError } from '../../api/client'
 import { useReceiptLink } from '../../api/hooks/useReceiptLink'
 import { formatSize } from '../../api/hooks/useUpload'
 import lockIcon from '../../assets/icons/receipt-lock.svg'
 import { StateCard } from '../../components/states/StateCard'
 import { buttonClass } from '../../components/ui/Button'
 import { Panel } from '../../components/ui/Panel'
-import { parseId } from '../payments/paymentShared'
+import { isNotFound, parseId } from '../../lib/ids'
 
 function NotFound({ roomId }: { roomId: number }) {
   return (
@@ -32,7 +31,7 @@ export function ReceiptPage() {
 
   if (!idOk) return <NotFound roomId={roomId} />
   if (isError && !file) {
-    if (error instanceof ApiError && (error.status === 404 || error.errorCode === 'NOT_FOUND')) return <NotFound roomId={roomId} />
+    if (isNotFound(error)) return <NotFound roomId={roomId} />
     return <StateCard preset="loadFailed" onAction={() => void refetch()} />
   }
 

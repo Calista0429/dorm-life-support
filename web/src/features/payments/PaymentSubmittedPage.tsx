@@ -8,7 +8,8 @@ import { buttonClass } from '../../components/ui/Button'
 import { Panel } from '../../components/ui/Panel'
 import { Tooltip } from '../../components/ui/Tooltip'
 import { formatMoney } from '../../lib/money'
-import { ExpenseNotFound, isNotFound, parseId } from './paymentShared'
+import { isNotFound, parseId } from '../../lib/ids'
+import { ExpenseNotFound } from './paymentShared'
 
 /** Confirmation after recording a payment (Figma 16:1414). */
 export function PaymentSubmittedPage() {
@@ -46,7 +47,7 @@ export function PaymentSubmittedPage() {
       </header>
       <Panel className="mx-auto flex h-[530px] w-[816px] max-w-full flex-col items-center px-[56px]">
         <img src={clockIcon} alt="" width={64} height={64} className="mt-[47px]" />
-        <h2 className="mt-[41px] text-[30px] leading-[45px] font-bold text-ink">{`${formatMoney(payment.amount).replace('¥ ', '¥')} · Awaiting receipt confirmation`}</h2>
+        <h2 className="mt-[41px] text-[30px] leading-[45px] font-bold text-ink">{`${formatMoney(payment.amount)} · Awaiting receipt confirmation`}</h2>
         <p className="mt-[18px] text-base leading-6 text-muted">{`Once ${payment.payeeName} verifies receipt, the updated status will be shared with your room.`}</p>
         <Badge tone="amber" className="mt-[43px] w-[180px]">
           Awaiting verification

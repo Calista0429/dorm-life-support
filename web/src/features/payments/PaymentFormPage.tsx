@@ -17,7 +17,8 @@ import { Panel } from '../../components/ui/Panel'
 import { Select } from '../../components/ui/Select'
 import { formatMoney } from '../../lib/money'
 import { AttachmentUpload } from '../attachments/AttachmentUpload'
-import { CannotPay, ExpenseNotFound, isNotFound, PageSkeleton, parseId } from './paymentShared'
+import { isNotFound, parseId } from '../../lib/ids'
+import { CannotPay, ExpenseNotFound, PageSkeleton } from './paymentShared'
 
 const METHODS: { value: PaymentMethod; label: string }[] = [
   { value: 'WECHAT', label: 'WeChat transfer (external)' },

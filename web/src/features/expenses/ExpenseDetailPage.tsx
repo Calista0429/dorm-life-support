@@ -13,6 +13,7 @@ import { Badge, StatusBadge } from '../../components/ui/Badge'
 import { Button, buttonClass } from '../../components/ui/Button'
 import { Panel } from '../../components/ui/Panel'
 import { useToast } from '../../components/ui/Toast'
+import { parseId, isNotFound } from '../../lib/ids'
 import { shortDate } from '../../lib/dates'
 import { formatMoney, fromCents, toCents } from '../../lib/money'
 import { DisputeDialog } from './DisputeDialog'
@@ -21,8 +22,6 @@ import { ReceiptCard } from './ReceiptCard'
 import { RejectDialog } from './RejectDialog'
 import { ShareTable } from './ShareTable'
 import { VoidDialog } from './VoidDialog'
-
-const ID_RE = /^\d+$/
 
 function NotFound({ roomId }: { roomId: number }) {
   return (
@@ -56,8 +55,8 @@ function repaidSummary(e: ExpenseDetailVO): string | null {
 export function ExpenseDetailPage() {
   const params = useParams()
   const roomId = Number(params.roomId)
-  const idOk = ID_RE.test(params.id ?? '') && Number.isSafeInteger(Number(params.id)) && Number(params.id) > 0
-  const id = idOk ? Number(params.id) : NaN
+  const id = parseId(params.id)
+  const idOk = !Number.isNaN(id)
   const { me } = useAuth()
   const toast = useToast()
   const qc = useQueryClient()
@@ -75,7 +74,7 @@ export function ExpenseDetailPage() {
 
   if (!idOk) return <NotFound roomId={roomId} />
   if (isError && !expense) {
-    if (error instanceof ApiError && (error.status === 404 || error.errorCode === 'NOT_FOUND')) return <NotFound roomId={roomId} />
+    if (isNotFound(error)) return <NotFound roomId={roomId} />
     return <StateCard preset="loadFailed" onAction={() => void refetch()} />
   }
   if (!expense || !me) return <Skeleton />
