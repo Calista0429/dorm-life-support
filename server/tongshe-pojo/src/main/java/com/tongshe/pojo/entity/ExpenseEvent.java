@@ -23,4 +23,6 @@ public class ExpenseEvent {
     private Instant createdAt;
     /** Not a column: filled by queries that join `user`. */
     private String actorName;
+    /** Not a column: filled by queries that join `expense`. */
+    private String expenseTitle;
 }

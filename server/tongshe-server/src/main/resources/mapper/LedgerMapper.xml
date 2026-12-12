@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.tongshe.mapper.LedgerMapper">
+
+    <select id="findExpenses" resultType="com.tongshe.pojo.entity.LedgerExpenseRow">
+        SELECT e.id, e.code, e.title, e.category, e.total_amount, e.payer_id, p.name AS payer_name, e.occurred_on, e.status
+        FROM expense e JOIN `user` p ON p.id = e.payer_id
+        WHERE e.room_id = #{roomId}
+        <if test="tab == 'all'">
+            <if test="from != null">AND e.occurred_on &gt;= #{from}</if>
+            <if test="to != null">AND e.occurred_on &lt;= #{to}</if>
+            <if test="!includeVoid">AND e.status = 'ACTIVE'</if>
+        </if>
+        <if test="tab == 'toConfirm'">
+            AND e.status = 'ACTIVE'
+            AND EXISTS (SELECT 1 FROM expense_share s
+                        WHERE s.expense_id = e.id AND s.expense_version = e.version AND s.user_id = #{userId}
+                          AND s.confirm_status IN ('PENDING', 'DISPUTED'))
+        </if>
+        <if test="tab == 'unsettled'">
+            AND e.status = 'ACTIVE'
+            AND EXISTS (SELECT 1 FROM expense_share s
+                        WHERE s.expense_id = e.id AND s.expense_version = e.version
+                          AND s.payment_status NOT IN ('SETTLED', 'ADVANCED'))
+        </if>
+        <if test="pattern != null">AND LOWER(e.title) LIKE LOWER(#{pattern})</if>
+        ORDER BY e.occurred_on DESC, e.id DESC
+    </select>
+
+    <select id="findCurrentShares" resultType="com.tongshe.pojo.entity.ExpenseShare">
+        SELECT s.id, s.expense_id, s.expense_version, s.user_id, s.amount, s.confirm_status, s.payment_status
+        FROM expense_share s JOIN expense e ON e.id = s.expense_id AND e.version = s.expense_version
+        WHERE s.expense_id IN
+        <foreach collection="expenseIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY s.user_id
+    </select>
+
+    <select id="monthTotals" resultType="map">
+        SELECT COALESCE(SUM(total_amount), 0) AS total, COUNT(*) AS cnt
+        FROM expense
+        WHERE room_id = #{roomId} AND status = 'ACTIVE' AND occurred_on &gt;= #{from} AND occurred_on &lt;= #{to}
+    </select>
+
+    <select id="countActiveMembers" resultType="int">
+        SELECT COUNT(*) FROM room_member WHERE room_id = #{roomId} AND status = 'ACTIVE'
+    </select>
+
+    <select id="mySharesByPaymentStatus" resultType="map">
+        SELECT s.payment_status AS status, SUM(s.amount) AS amount
+        FROM expense_share s JOIN expense e ON e.id = s.expense_id AND e.version = s.expense_version
+        WHERE e.room_id = #{roomId} AND e.status = 'ACTIVE' AND s.user_id = #{userId}
+        <if test="from != null">AND e.occurred_on &gt;= #{from}</if>
+        <if test="to != null">AND e.occurred_on &lt;= #{to}</if>
+        GROUP BY s.payment_status
+    </select>
+
+    <select id="countMyToConfirm" resultType="int">
+        SELECT COUNT(*)
+        FROM expense_share s JOIN expense e ON e.id = s.expense_id AND e.version = s.expense_version
+        WHERE e.room_id = #{roomId} AND e.status = 'ACTIVE' AND s.user_id = #{userId}
+          AND s.confirm_status IN ('PENDING', 'DISPUTED')
+    </select>
+
+    <select id="findToConfirm" resultType="com.tongshe.pojo.vo.OverviewVO$ToConfirmItem">
+        SELECT e.id AS expenseId, e.title AS title, s.amount AS myShare
+        FROM expense_share s JOIN expense e ON e.id = s.expense_id AND e.version = s.expense_version
+        WHERE e.room_id = #{roomId} AND e.status = 'ACTIVE' AND s.user_id = #{userId}
+          AND s.confirm_status IN ('PENDING', 'DISPUTED')
+        ORDER BY e.occurred_on DESC, e.id DESC
+    </select>
+
+    <select id="findToVerify" resultType="com.tongshe.pojo.vo.OverviewVO$ToVerifyItem">
+        SELECT pay.id AS paymentId, e.id AS expenseId, e.title AS title, u.name AS fromName, pay.amount AS amount
+        FROM payment pay
+             JOIN expense e ON e.id = pay.expense_id
+             JOIN `user` u ON u.id = pay.payer_user_id
+        WHERE pay.room_id = #{roomId} AND e.room_id = #{roomId} AND e.status = 'ACTIVE'
+          AND pay.payee_user_id = #{userId} AND pay.status = 'PENDING_VERIFY'
+        ORDER BY pay.created_at DESC, pay.id DESC
+    </select>
+
+    <select id="findRecentEvents" resultType="com.tongshe.pojo.entity.ExpenseEvent">
+        SELECT ev.id, ev.room_id, ev.expense_id, ev.actor_id, ev.type, ev.payload, ev.created_at,
+               u.name AS actor_name, e.title AS expense_title
+        FROM expense_event ev
+             JOIN `user` u ON u.id = ev.actor_id
+             JOIN expense e ON e.id = ev.expense_id
+        WHERE ev.room_id = #{roomId}
+        ORDER BY ev.created_at DESC, ev.id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>
