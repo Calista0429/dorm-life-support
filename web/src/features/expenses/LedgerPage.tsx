@@ -50,7 +50,8 @@ export function LedgerPage() {
 
   const tab = TABS.find((t) => t === params.get('tab')) ?? 'all'
   const urlQ = (params.get('q') ?? '').trim()
-  const page = Math.max(1, Math.floor(Number(params.get('page'))) || 1)
+  const rawPage = Number(params.get('page'))
+  const page = Number.isSafeInteger(rawPage) && rawPage >= 1 ? rawPage : 1
   const includeVoid = params.get('includeVoid') === 'true'
   const monthParam = params.get('month')
   const current = room ? currentMonth(room.timezone) : undefined
@@ -102,6 +103,8 @@ export function LedgerPage() {
   }
   const list = useExpenses(roomId, query, month !== undefined) // wait for the room timezone, so the first request carries the right month
   const summary = useSummary(roomId, month)
+  // Room-wide probe (no month): is there any expense at all, voided included? Only then is the empty-room card right.
+  const probe = useExpenses(roomId, { tab: 'all', includeVoid: true, pageSize: 1 }, month !== undefined)
 
   if ((list.isError && !list.data) || (summary.isError && !summary.data))
     return <StateCard preset="loadFailed" onAction={() => void Promise.all([list.refetch(), summary.refetch()])} />
@@ -111,8 +114,7 @@ export function LedgerPage() {
   const total = list.data?.total ?? 0
   const records = list.data?.records ?? []
   const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE))
-  const roomIsEmpty =
-    summary.data?.expenseCount === 0 && list.data?.total === 0 && onAll && !urlQ && month === current
+  const roomIsEmpty = probe.data?.total === 0
 
   const header = (
     <header className="relative mb-[29px]">
@@ -123,15 +125,6 @@ export function LedgerPage() {
       </Link>
     </header>
   )
-  if (roomIsEmpty) {
-    return (
-      <div>
-        {header}
-        <StateCard preset="noExpenses" onAction={() => void navigate(newPath)} />
-      </div>
-    )
-  }
-
   const empty =
     records.length === 0 && total > 0 ? (
       <Button variant="ghost" onClick={() => update({ page: 1 })} className="h-auto! px-0">
@@ -196,25 +189,33 @@ export function LedgerPage() {
             </div>
           </div>
         </div>
-        <div className="mt-[26px]">
-          <LedgerTable roomId={roomId} expenses={records} empty={empty} />
-        </div>
-        <div className="mt-auto flex items-center justify-between px-2 pt-6 pb-7">
-          <p className="text-[13px] leading-5 text-muted">{count}</p>
-          <nav aria-label="Pagination" className="flex items-center gap-3">
-            {page > 1 && (
-              <Button variant="secondary" className="h-9! w-[72px] text-[13px] font-normal text-muted" onClick={() => update({ page: page - 1 })}>
-                Previous
-              </Button>
-            )}
-            <span aria-current="page" className="inline-flex h-9 min-w-11 items-center justify-center rounded-input bg-mint text-[13px] font-bold text-green">
-              {page}
-            </span>
-            <Button variant="secondary" className="h-9! w-[72px] text-[13px] font-normal text-muted" disabled={page >= lastPage} onClick={() => update({ page: page + 1 })}>
-              Next
-            </Button>
-          </nav>
-        </div>
+        {roomIsEmpty ? (
+          <div className="mt-[26px] pb-7">
+            <StateCard preset="noExpenses" onAction={() => void navigate(newPath)} />
+          </div>
+        ) : (
+          <>
+            <div className="mt-[26px]">
+              <LedgerTable roomId={roomId} expenses={records} empty={empty} />
+            </div>
+            <div className="mt-auto flex items-center justify-between px-2 pt-6 pb-7">
+              <p className="text-[13px] leading-5 text-muted">{count}</p>
+              <nav aria-label="Pagination" className="flex items-center gap-3">
+                {page > 1 && (
+                  <Button variant="secondary" className="h-9! w-[72px] text-[13px] font-normal text-muted" onClick={() => update({ page: page - 1 })}>
+                    Previous
+                  </Button>
+                )}
+                <span aria-current="page" className="inline-flex h-9 min-w-11 items-center justify-center rounded-input bg-mint text-[13px] font-bold text-green">
+                  {page}
+                </span>
+                <Button variant="secondary" className="h-9! w-[72px] text-[13px] font-normal text-muted" disabled={page >= lastPage} onClick={() => update({ page: page + 1 })}>
+                  Next
+                </Button>
+              </nav>
+            </div>
+          </>
+        )}
       </Panel>
     </div>
   )

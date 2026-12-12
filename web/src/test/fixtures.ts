@@ -130,7 +130,7 @@ const newestFirst = [...specs].sort((a, b) => b.occurredOn.localeCompare(a.occur
 export const expenseDetails: ExpenseDetailVO[] = newestFirst.map(detail)
 export const expenseList: ExpenseListItemVO[] = newestFirst.map(listItem)
 
-/** A voided December expense; only listed with includeVoid=true. */
+/** A voided December expense; only listed with includeVoid=true. Frontend-only fixture: not in the backend DesignSample. */
 export const voidedExpense: ExpenseListItemVO = {
   id: 5, code: 'E-202612-005', title: 'Broken kettle', category: 'OTHER', totalAmount: '40.00',
   payerId: 3, payerName: 'Chen Yi', occurredOn: '2026-12-02', status: 'VOID',

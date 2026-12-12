@@ -39,7 +39,7 @@ function spyList(all: ExpenseListItemVO[] = expenseList) {
   server.use(
     http.get('*/api/rooms/1/expenses', ({ request }) => {
       const url = new URL(request.url)
-      seen.push(url)
+      if (url.searchParams.get('pageSize') !== '1') seen.push(url) // the room-wide empty probe is not a ledger request
       return ok(queryExpenses(all, url))
     }),
   )
@@ -228,14 +228,40 @@ describe('LedgerPage', () => {
     expect(options[23]).toHaveTextContent('January 2025')
   })
 
-  it('shows the no-expenses card for an empty room, linking to the new-expense page', async () => {
+  it('shows the no-expenses card in the table area of an empty room, keeping header, stats and tabs', async () => {
     spyList([])
     server.use(http.get('*/api/rooms/1/expenses/summary', () => ok({ ...summary, expenseCount: 0, totalAmount: '0.00' })))
     const user = userEvent.setup()
     renderLedger()
     expect(await screen.findByRole('heading', { name: 'No shared expenses yet' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Expenses' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'All expenses' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Month' })).toBeInTheDocument()
+    expect(screen.getByText('To confirm')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add first expense' }))
     expect(url()).toBe('/rooms/1/expenses/new')
+  })
+
+  it('keeps the ledger when only an earlier month has expenses, and To confirm lists the pending one', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-05T02:00:00Z'))
+    const november: ExpenseListItemVO = { ...expenseList[0], id: 50, code: 'E-202611-001', title: 'November power', occurredOn: '2026-11-20', myConfirmStatus: 'PENDING' }
+    spyList([november])
+    server.use(http.get('*/api/rooms/1/expenses/summary', () => ok({ ...summary, expenseCount: 0, totalAmount: '0.00' })))
+    const user = userEvent.setup()
+    renderLedger()
+    expect(await screen.findByText('Nothing here for this month.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'No shared expenses yet' })).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Month' })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'To confirm · 2' }))
+    expect(await screen.findByRole('row', { name: /November power/ })).toBeInTheDocument()
+  })
+
+  it.each(['Infinity', '1e21', '-3', 'abc', '0'])('treats ?page=%s as page 1', async (bad) => {
+    const seen = spyList()
+    renderLedger(`/rooms/1/expenses?page=${bad}`)
+    await screen.findByRole('row', { name: /Water/ })
+    expect(seen[0].searchParams.get('page')).toBe('1')
   })
 
   it('shows a quiet line for an empty search, with a Clear search button', async () => {
@@ -251,7 +277,7 @@ describe('LedgerPage', () => {
     ['toConfirm', 'Nothing to confirm.'],
     ['unsettled', 'Everything is settled.'],
   ])('shows the %s empty line', async (tab, text) => {
-    spyList([])
+    spyList([expenseList[0]]) // a settled, confirmed expense: the room is not empty, the tab is
     renderLedger(`/rooms/1/expenses?tab=${tab}`)
     expect(await screen.findByText(text)).toBeInTheDocument()
   })
