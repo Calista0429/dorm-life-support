@@ -19,6 +19,15 @@
   --color-nav-muted: #acc3b9;
   --color-orange: #e5ac65;
 
+  /* Navigation / shell surfaces sampled from Figma nodes 16:380 */
+  --color-nav-mark: #31574b;
+  --color-nav-card: #274c40;
+  --color-nav-active: #35604f;
+  --color-nav-line: #3b5a4e;
+  --color-mark-fg: #e6f1ea;
+  --color-avatar: #d7e6dd;
+  --color-table: #f7f9f6;
+
   --radius-input: 8px;
   --radius-panel: 14px;
   --radius-badge: 6px;

@@ -30,3 +30,10 @@ export function time(instant: string, timeZone: string): string {
     new Date(instant),
   )
 }
+
+/** The current month ("2026-12") in the given IANA timezone. */
+export function currentMonth(timeZone: string, now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit' }).formatToParts(now)
+  const get = (type: string) => parts.find((p) => p.type === type)!.value
+  return `${get('year')}-${get('month')}`
+}
