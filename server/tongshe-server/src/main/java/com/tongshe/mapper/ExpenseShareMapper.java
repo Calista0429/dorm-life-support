@@ -10,6 +10,12 @@ import java.util.List;
 public interface ExpenseShareMapper {
     void insert(ExpenseShare share);
 
+    /** PENDING or DISPUTED to CONFIRMED. Returns the rows changed (0 if a race already moved the share). */
+    int confirm(@Param("id") long id);
+
+    /** PENDING to DISPUTED. Returns the rows changed. */
+    int dispute(@Param("id") long id);
+
     /** The shares of one version, ordered by userId, with the member's name. */
     List<ExpenseShare> findByVersion(@Param("expenseId") long expenseId, @Param("version") int version);
 }

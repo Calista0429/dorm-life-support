@@ -52,6 +52,7 @@ public class ExpenseServiceImpl implements ExpenseService {
 
     static final int MAX_TITLE = 40;
     static final int MAX_NOTE = 200;
+    static final int MAX_REASON = 200;
 
     private final ExpenseMapper expenseMapper;
     private final ExpenseShareMapper shareMapper;
@@ -161,6 +162,69 @@ public class ExpenseServiceImpl implements ExpenseService {
                 throw new IllegalStateException("Could not allocate an expense code", second);
             }
         }
+    }
+
+    @Override
+    @Transactional
+    public ExpenseDetailVO confirm(long expenseId, Integer version) {
+        Expense expense = lockForShareAction(expenseId, version);
+        ExpenseShare mine = currentShare(expense);
+        if (mine.getConfirmStatus() == ConfirmStatus.CONFIRMED) {
+            return detail(expenseId); // R9: confirming again is a no-op
+        }
+        if (!ExpensePermissions.canConfirm(expense, mine)) {
+            throw new AppException(ErrorCode.INVALID_STATE);
+        }
+        if (shareMapper.confirm(mine.getId()) == 1) {
+            events.record(expenseId, EventType.CONFIRMED, Map.of());
+        }
+        return detail(expenseId);
+    }
+
+    @Override
+    @Transactional
+    public ExpenseDetailVO dispute(long expenseId, Integer version, String reason) {
+        Expense expense = lockForShareAction(expenseId, version);
+        ExpenseShare mine = currentShare(expense);
+        String text = reason == null ? "" : reason.strip();
+        if (text.isEmpty() || text.length() > MAX_REASON) {
+            throw new AppException(ErrorCode.VALIDATION, "Reason must be 1 to " + MAX_REASON + " characters");
+        }
+        if (!ExpensePermissions.canDispute(expense, mine)) {
+            throw new AppException(ErrorCode.INVALID_STATE, "Only a share waiting for your confirmation can be disputed");
+        }
+        if (shareMapper.dispute(mine.getId()) == 1) {
+            events.record(expenseId, EventType.DISPUTED, Map.of("reason", text));
+        }
+        return detail(expenseId);
+    }
+
+    /** R-13 and the ruled check order: 404, VOID, stale version. The caller's share is checked next by currentShare. */
+    private Expense lockForShareAction(long expenseId, Integer version) {
+        if (version == null) {
+            throw new AppException(ErrorCode.VALIDATION, "version is required");
+        }
+        Expense expense = expenseMapper.lockInRoom(expenseId, RoomContext.roomId());
+        if (expense == null) {
+            throw new AppException(ErrorCode.NOT_FOUND);
+        }
+        if (expense.getStatus() != ExpenseStatus.ACTIVE) {
+            throw new AppException(ErrorCode.INVALID_STATE, "This expense has been voided");
+        }
+        if (version != expense.getVersion()) {
+            throw new AppException(ErrorCode.VERSION_CONFLICT,
+                    "This expense was updated. Review the new amounts before confirming.");
+        }
+        return expense;
+    }
+
+    private ExpenseShare currentShare(Expense expense) {
+        ExpenseShare mine = ExpensePermissions.shareOf(
+                shareMapper.findByVersion(expense.getId(), expense.getVersion()), CurrentUser.id());
+        if (mine == null) {
+            throw new AppException(ErrorCode.FORBIDDEN_ACTION, "You are not part of this expense");
+        }
+        return mine;
     }
 
     @Override

@@ -14,6 +14,11 @@
         FROM expense WHERE id = #{id} AND room_id = #{roomId}
     </select>
 
+    <select id="lockInRoom" resultType="com.tongshe.pojo.entity.Expense">
+        SELECT id, room_id, code, title, category, total_amount, payer_id, occurred_on, note, split_method, attachment_id, version, status, void_reason, created_by, created_at, updated_at
+        FROM expense WHERE id = #{id} AND room_id = #{roomId} FOR UPDATE
+    </select>
+
     <select id="maxSequence" resultType="int">
         SELECT COALESCE(MAX(CAST(SUBSTRING(code, CHAR_LENGTH(#{prefix}) + 1) AS UNSIGNED)), 0)
         FROM expense WHERE room_id = #{roomId} AND code LIKE CONCAT(#{prefix}, '%')

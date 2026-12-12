@@ -1,6 +1,8 @@
 package com.tongshe.controller;
 
 import com.tongshe.common.result.Result;
+import com.tongshe.pojo.dto.ConfirmDTO;
+import com.tongshe.pojo.dto.DisputeDTO;
 import com.tongshe.pojo.dto.ExpenseUpsertDTO;
 import com.tongshe.pojo.vo.ExpenseDetailVO;
 import com.tongshe.service.ExpenseService;
@@ -35,6 +37,18 @@ public class ExpenseController {
         // Not in a transaction here: run() owns it, and the service's @Transactional joins it (R-8).
         return Result.success(idempotency.run(CurrentUser.id(), key, IdemRequest.of("expense.create", dto, roomId),
                 ExpenseDetailVO.class, () -> expenseService.create(dto)));
+    }
+
+    @PostMapping("/{id}/confirm")
+    public Result<ExpenseDetailVO> confirm(@PathVariable long roomId, @PathVariable long id,
+                                           @RequestBody ConfirmDTO dto) {
+        return Result.success(expenseService.confirm(id, dto.version()));
+    }
+
+    @PostMapping("/{id}/dispute")
+    public Result<ExpenseDetailVO> dispute(@PathVariable long roomId, @PathVariable long id,
+                                           @RequestBody DisputeDTO dto) {
+        return Result.success(expenseService.dispute(id, dto.version(), dto.reason()));
     }
 
     @GetMapping("/{id}")

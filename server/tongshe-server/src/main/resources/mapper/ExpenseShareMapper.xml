@@ -6,6 +6,16 @@
         VALUES (#{expenseId}, #{expenseVersion}, #{userId}, #{amount}, #{confirmStatus}, #{paymentStatus})
     </insert>
 
+    <update id="confirm">
+        UPDATE expense_share SET confirm_status = 'CONFIRMED'
+        WHERE id = #{id} AND confirm_status IN ('PENDING', 'DISPUTED')
+    </update>
+
+    <update id="dispute">
+        UPDATE expense_share SET confirm_status = 'DISPUTED'
+        WHERE id = #{id} AND confirm_status = 'PENDING'
+    </update>
+
     <select id="findByVersion" resultType="com.tongshe.pojo.entity.ExpenseShare">
         SELECT s.id, s.expense_id, s.expense_version, s.user_id, s.amount, s.confirm_status, s.payment_status,
                u.name AS user_name
