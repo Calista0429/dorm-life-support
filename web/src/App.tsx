@@ -6,6 +6,7 @@ import { AuthProvider } from './auth/AuthProvider'
 import { RequireAuth } from './auth/RequireAuth'
 import { RootRedirect } from './auth/RootRedirect'
 import { AppShell } from './components/layout/AppShell'
+import { RoomPageNotFound } from './components/states/RoomPageNotFound'
 import { ToastProvider } from './components/ui/Toast'
 import { JoinPage } from './features/auth/JoinPage'
 import { LoginPage } from './features/auth/LoginPage'
@@ -22,11 +23,6 @@ import { OverviewPage } from './features/overview/OverviewPage'
 const queryClient = createQueryClient()
 // Development-only preview route; `import.meta.env.DEV` is a build-time constant, so this is dropped from production.
 const StatesGallery = import.meta.env.DEV ? lazy(() => import('./dev/StatesGallery')) : null
-
-// Placeholder: real room pages arrive in tasks 16-21.
-function PagePlaceholder() {
-  return null
-}
 
 export default function App() {
   return (
@@ -60,7 +56,7 @@ export default function App() {
                   <Route path="attachments/:attachmentId" element={<ReceiptPage />} />
                   <Route path="expenses/:id" element={<ExpenseDetailPage />} />
                   <Route path="members" element={<MembersPage />} />
-                  <Route path="*" element={<PagePlaceholder />} />
+                  <Route path="*" element={<RoomPageNotFound />} />
                 </Route>
               </Route>
               <Route path="*" element={<RootRedirect />} />

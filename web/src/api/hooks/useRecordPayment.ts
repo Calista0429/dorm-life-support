@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { apiFetch, ApiError } from '../client'
+import { newUuid } from '../../lib/uuid'
 import { keys } from '../keys'
 import type { ExpenseDetailVO, PaymentVO, RecordPaymentDTO } from '../types'
 
@@ -11,12 +12,12 @@ import type { ExpenseDetailVO, PaymentVO, RecordPaymentDTO } from '../types'
  */
 export function useRecordPayment(roomId: number, expenseId: number, meId: number) {
   const qc = useQueryClient()
-  const key = useRef(crypto.randomUUID())
+  const key = useRef(newUuid())
   return useMutation({
     mutationFn: (dto: RecordPaymentDTO) =>
       apiFetch<PaymentVO>(`/api/rooms/${roomId}/expenses/${expenseId}/payments`, { method: 'POST', body: dto, idempotencyKey: key.current }),
     onSuccess: (payment) => {
-      key.current = crypto.randomUUID()
+      key.current = newUuid()
       qc.setQueryData<ExpenseDetailVO>(keys.expense(roomId, expenseId), (d) =>
         d && {
           ...d,
@@ -27,7 +28,7 @@ export function useRecordPayment(roomId: number, expenseId: number, meId: number
       void qc.invalidateQueries({ queryKey: keys.room(roomId) })
     },
     onError: (err) => {
-      if (err instanceof ApiError && err.status >= 400 && err.status < 500 && err.errorCode !== 'NETWORK') key.current = crypto.randomUUID()
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500 && err.errorCode !== 'NETWORK') key.current = newUuid()
     },
   })
 }

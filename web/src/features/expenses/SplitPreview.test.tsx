@@ -53,6 +53,11 @@ describe('SplitPreview', () => {
     expect(within(xu).getByRole('checkbox')).not.toBeChecked()
   })
 
+  it('names every member who gets an extra cent', () => {
+    setup({ amount: '100.02', selected: [1, 2, 3, 4] })
+    expect(screen.getByText(remainderNote(['Lin Xiao', 'Zhou Yu']))).toBeInTheDocument()
+  })
+
   it('has no remainder note when the split is even', () => {
     setup({ amount: '99.00' })
     expect(screen.queryByText(remainderNote('Lin Xiao'))).not.toBeInTheDocument()

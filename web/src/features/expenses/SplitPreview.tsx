@@ -58,7 +58,7 @@ function MethodButton({ active, disabled, onClick, children }: { active: boolean
 export function SplitPreview(p: SplitPreviewProps) {
   const split = computeSplit(p.amount, p.method, p.selected, p.shares)
   const custom = p.method === 'CUSTOM'
-  const remainderName = split.remainderUserId !== null ? p.members.find((m) => m.userId === split.remainderUserId)?.name : undefined
+  const remainderNames = split.remainderUserIds.flatMap((id) => p.members.find((m) => m.userId === id)?.name ?? [])
   const problem =
     split.status === 'mismatch' ? split.mismatch : split.status === 'tooSmall' ? SHARE_TOO_SMALL_MESSAGE : null
   const blocked = split.status === 'mismatch' || split.status === 'tooSmall' || split.status === 'noMembers'
@@ -140,10 +140,10 @@ export function SplitPreview(p: SplitPreviewProps) {
         </p>
       )}
 
-      {remainderName && (
+      {remainderNames.length > 0 && (
         <div className="mt-8 flex items-center gap-3 rounded-input bg-mint py-3.5 pr-2 pl-3.5">
           <MaskIcon src={infoIcon} size={18} className="shrink-0 text-green" />
-          <p className="text-[13px] leading-5 text-green">{remainderNote(remainderName)}</p>
+          <p className="text-[13px] leading-5 text-green">{remainderNote(remainderNames)}</p>
         </div>
       )}
       {problem && (

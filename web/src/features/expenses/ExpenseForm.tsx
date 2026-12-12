@@ -17,6 +17,7 @@ import { todayIn } from '../../lib/dates'
 import { clearDraft, loadDraft, saveDraft } from '../../lib/draft'
 import { idemKey } from '../../lib/idemKey'
 import { normalizeAmountInput } from '../../lib/money'
+import { newUuid } from '../../lib/uuid'
 import { AttachmentUpload } from '../attachments/AttachmentUpload'
 import {
   CATEGORIES,
@@ -106,7 +107,7 @@ export function ExpenseForm({ roomId, room, me, mode, scope, expense: expensePro
   const [submitError, setSubmitError] = useState<SubmitError | null>(null)
 
   // Create only. Persisted so a reload after an ambiguous failure retries with the same key; never part of the draft.
-  const [initialKey] = useState(() => idemKey.get(idemId) ?? crypto.randomUUID())
+  const [initialKey] = useState(() => idemKey.get(idemId) ?? newUuid())
   const keyRef = useRef(initialKey)
   const inflight = useRef(false)
   const datePicker = useRef<HTMLInputElement>(null)
@@ -142,7 +143,7 @@ export function ExpenseForm({ roomId, room, me, mode, scope, expense: expensePro
     // A network error or 5xx may or may not have landed, so the same key is kept and a retry cannot double-create.
     // A non-JSON reply is reported as NETWORK whatever its status, so it is ambiguous too and keeps the key.
     if (err.status >= 400 && err.status < 500 && err.errorCode !== 'NETWORK') {
-      keyRef.current = crypto.randomUUID()
+      keyRef.current = newUuid()
       idemKey.clear(idemId)
     }
     if (err.errorCode === 'NETWORK') return setSubmitError({ kind: 'network' })
@@ -223,12 +224,13 @@ export function ExpenseForm({ roomId, room, me, mode, scope, expense: expensePro
   const discardDraft = () => {
     clearDraft(draftKey)
     idemKey.clear(idemId)
-    keyRef.current = crypto.randomUUID()
+    keyRef.current = newUuid()
     setVersion(expense?.version)
     setValues(base)
     setRestored(false)
     setTouched(new Set())
     setSubmitted(false)
+    setSubmitError(null) // the old attempt's "trying again is safe" no longer describes the new key
   }
 
   const viewLatest = async () => {

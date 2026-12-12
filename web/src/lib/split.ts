@@ -21,13 +21,16 @@ export function equalSplit(total: string, userIds: number[]): Record<number, str
   return out
 }
 
-/** The userId that receives the single extra cent, only when the remainder is exactly 1. */
-export function remainderRecipient(total: string, userIds: number[]): number | null {
+/** The userIds that receive an extra cent: the lowest `remainder` ids, empty when the split is even. */
+export function remainderRecipients(total: string, userIds: number[]): number[] {
   const { remainder, sorted } = split(total, userIds)
-  return remainder === 1 ? sorted[0] : null
+  return sorted.slice(0, remainder)
 }
 
-/** Copy from Figma node 16:685. */
-export function remainderNote(name: string): string {
-  return `Rounding adjustment of ¥0.01 assigned to ${name}.`
+/** Copy from Figma node 16:685 for one recipient; several recipients get the same sentence with "each". */
+export function remainderNote(names: string | string[]): string {
+  const list = typeof names === 'string' ? [names] : names
+  if (list.length === 1) return `Rounding adjustment of ¥0.01 assigned to ${list[0]}.`
+  const joined = `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`
+  return `Rounding adjustment of ¥0.01 each assigned to ${joined}.`
 }

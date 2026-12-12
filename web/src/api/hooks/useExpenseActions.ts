@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { apiFetch, ApiError } from '../client'
+import { newUuid } from '../../lib/uuid'
 import { keys } from '../keys'
 import type { ExpenseDetailVO } from '../types'
 
@@ -34,7 +35,7 @@ export function useExpenseActions(roomId: number, expenseId: number) {
   })
   const verify = useMutation({
     mutationFn: (paymentId: number) => {
-      const key = verifyKeys.current.get(paymentId) ?? crypto.randomUUID()
+      const key = verifyKeys.current.get(paymentId) ?? newUuid()
       verifyKeys.current.set(paymentId, key)
       return post(`/payments/${paymentId}/verify`, undefined, key)
     },

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { AttachmentVO, Category, ExpenseDetailVO, ExpenseUpsertDTO, RoomVO, SplitMethod } from '../../api/types'
 import { todayIn } from '../../lib/dates'
 import { formatMoney, fromCents, normalizeAmountInput, toCents } from '../../lib/money'
-import { equalSplit, remainderRecipient } from '../../lib/split'
+import { equalSplit, remainderRecipients } from '../../lib/split'
 
 export const CATEGORIES: { value: Category; label: string }[] = [
   { value: 'UTILITIES', label: 'Utilities' },
@@ -81,14 +81,14 @@ export type SplitResult = {
   allocated: string | null
   status: 'ok' | 'noMembers' | 'noAmount' | 'tooSmall' | 'mismatch'
   /** The user that receives the single extra cent (equal split only). */
-  remainderUserId: number | null
+  remainderUserIds: number[]
   /** R2 sentence, when status is `mismatch`. */
   mismatch: string | null
 }
 
 /** Live split for the preview and the submit rule: R1 for EQUAL, R2 for CUSTOM. */
 export function computeSplit(amount: string | null, method: SplitMethod, selected: number[], custom: Record<number, string>): SplitResult {
-  const empty = { shares: {}, allocated: null, remainderUserId: null, mismatch: null }
+  const empty = { shares: {}, allocated: null, remainderUserIds: [], mismatch: null }
   if (selected.length === 0) return { ...empty, status: 'noMembers' }
 
   if (method === 'EQUAL') {
@@ -98,7 +98,7 @@ export function computeSplit(amount: string | null, method: SplitMethod, selecte
         shares: equalSplit(amount, selected),
         allocated: amount,
         status: 'ok',
-        remainderUserId: remainderRecipient(amount, selected),
+        remainderUserIds: remainderRecipients(amount, selected),
         mismatch: null,
       }
     } catch {
@@ -121,9 +121,9 @@ export function computeSplit(amount: string | null, method: SplitMethod, selecte
     sum += toCents(n)
     if (toCents(n) < MIN_SHARE) tooSmall = true
   }
-  if (tooSmall || !valid) return { shares, allocated: null, status: 'tooSmall', remainderUserId: null, mismatch: null }
+  if (tooSmall || !valid) return { shares, allocated: null, status: 'tooSmall', remainderUserIds: [], mismatch: null }
   const allocated = fromCents(sum)
-  if (amount === null) return { shares, allocated, status: 'noAmount', remainderUserId: null, mismatch: null }
+  if (amount === null) return { shares, allocated, status: 'noAmount', remainderUserIds: [], mismatch: null }
   const total = toCents(amount)
   if (sum !== total) {
     const diff = sum > total ? sum - total : total - sum
@@ -132,11 +132,11 @@ export function computeSplit(amount: string | null, method: SplitMethod, selecte
       shares,
       allocated,
       status: 'mismatch',
-      remainderUserId: null,
+      remainderUserIds: [],
       mismatch: `Shares add up to ${formatMoney(allocated)}, total is ${formatMoney(amount)} (${formatMoney(fromCents(diff))} ${word}).`,
     }
   }
-  return { shares, allocated, status: 'ok', remainderUserId: null, mismatch: null }
+  return { shares, allocated, status: 'ok', remainderUserIds: [], mismatch: null }
 }
 
 const centsOf = (raw: string): bigint | null => {

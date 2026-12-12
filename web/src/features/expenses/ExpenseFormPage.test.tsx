@@ -519,6 +519,23 @@ describe('draft', () => {
     expect(seen[1].key).not.toBe(seen[0].key)
   })
 
+  it('Discard clears the stale "trying again is safe" message', async () => {
+    spyPost(() => HttpResponse.error())
+    const user = userEvent.setup()
+    const first = renderForm()
+    await fillValid(user)
+    await submit(user) // the draft is saved on submit, then the request fails
+    await screen.findByRole('heading', { name: 'Submission incomplete' })
+    first.unmount() // a reload: the draft is restored, with its Discard button
+    renderForm()
+    await screen.findByText('Restored your unsaved expense.')
+    await submit(user)
+    expect(await screen.findByText("Trying again is safe and won't create a duplicate.")).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Discard' }))
+    expect(screen.queryByText("Trying again is safe and won't create a duplicate.")).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Submission incomplete' })).not.toBeInTheDocument()
+  })
+
   it('Discard clears the draft and resets the form', async () => {
     sessionStorage.setItem(KEY, JSON.stringify({ title: 'Old draft', amount: '9', category: 'OTHER', payerId: 1, occurredOn: '2026-12-01', note: '', attachment: null, splitMethod: 'EQUAL', participantIds: [1], shares: {} }))
     const user = userEvent.setup()
