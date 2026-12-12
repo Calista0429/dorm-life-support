@@ -38,4 +38,10 @@ describe('AppShell', () => {
     renderApp(<AppShell />)
     expect(await screen.findByRole('heading', { name: 'Room access denied' })).toBeInTheDocument()
   })
+
+  it.each(['abc', '1.5', '-1', '0'])('shows noRoomAccess for an invalid room id "%s"', async (id) => {
+    renderApp(<AppShell />, { route: `/rooms/${id}` })
+    expect(await screen.findByRole('heading', { name: 'Room access denied' })).toBeInTheDocument()
+    for (const link of screen.getAllByRole('link')) expect(link.getAttribute('href') ?? '').not.toContain('NaN')
+  })
 })

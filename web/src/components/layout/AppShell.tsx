@@ -14,15 +14,19 @@ const noAccess = (error: unknown) =>
 
 /** Sidebar + top bar + routed content + footer for `/rooms/:roomId/*`. */
 export function AppShell() {
-  const roomId = Number(useParams().roomId)
+  const rawRoomId = useParams().roomId ?? ''
+  const validRoomId = /^\d+$/.test(rawRoomId) && Number(rawRoomId) > 0 && Number.isSafeInteger(Number(rawRoomId))
+  const roomId = validRoomId ? Number(rawRoomId) : NaN
   const { me } = useAuth()
   const navigate = useNavigate()
   const { data: room, error, isError, refetch } = useRoom(roomId)
 
   const otherRoom = me?.rooms.find((r) => r.roomId !== roomId)
+  // Nav links must never contain NaN; fall back to the user's first room while showing the access card.
+  const navRoomId = validRoomId ? roomId : (me?.rooms[0]?.roomId ?? 0)
 
   let content
-  if (isError && noAccess(error)) {
+  if (!validRoomId || (isError && noAccess(error))) {
     content = <StateCard preset="noRoomAccess" onAction={() => navigate(otherRoom ? `/rooms/${otherRoom.roomId}` : '/')} />
   } else if (isError) {
     content = (
@@ -40,7 +44,7 @@ export function AppShell() {
   return (
     <ToastProvider>
       <div className="flex min-h-screen">
-        <Sidebar roomId={roomId} room={room} />
+        <Sidebar roomId={navRoomId} room={room} />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar room={room} />
           <main className="flex-1 px-8 pt-[33px] pb-6">{content}</main>

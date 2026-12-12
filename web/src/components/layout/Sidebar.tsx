@@ -70,7 +70,12 @@ export function Sidebar({ roomId, room }: { roomId: number; room?: RoomVO }) {
             </NavLink>
           ) : (
             <Tooltip key={item.label} content={item.disabledHint}>
-              <span aria-disabled="true" className={`${itemClass} cursor-not-allowed`}>
+              <span
+                role="link"
+                aria-disabled="true"
+                tabIndex={0}
+                className={`${itemClass} cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-nav-muted`}
+              >
                 <MaskIcon src={item.icon} size={20} />
                 {item.label}
               </span>

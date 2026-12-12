@@ -17,9 +17,15 @@ export function TopBar({ room }: { room?: RoomVO }) {
       <div className="flex items-center gap-[15px]">
         <SyncStatus timeZone={room?.timezone} />
         <Tooltip content="Coming in phase 2">
-          <span role="button" aria-disabled="true" aria-label="Notifications" className="cursor-not-allowed text-ink">
+          <button
+            type="button"
+            aria-disabled="true"
+            aria-label="Notifications"
+            onClick={(e) => e.preventDefault()}
+            className="cursor-not-allowed rounded-input text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green"
+          >
             <MaskIcon src={bellIcon} size={21} />
-          </span>
+          </button>
         </Tooltip>
         <span className="ml-4">
           <Avatar name={me?.name ?? '?'} />

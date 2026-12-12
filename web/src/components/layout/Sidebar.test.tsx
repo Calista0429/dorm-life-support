@@ -13,14 +13,30 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: 'Room & members' })).toHaveAttribute('href', '/rooms/1/members')
   })
 
-  it('renders phase 2/3 items as disabled, non-link entries', () => {
+  it('renders phase 2/3 items as focusable, disabled links without an href', () => {
     renderApp(<Sidebar roomId={1} room={room} />)
     for (const name of ['Shared purchases', 'Repairs', 'Monthly reports']) {
-      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
-      const item = screen.getByText(name).closest('[aria-disabled]')
+      const item = screen.getByRole('link', { name })
       expect(item).toHaveAttribute('aria-disabled', 'true')
-      expect(item).not.toHaveAttribute('tabindex')
+      expect(item).not.toHaveAttribute('href')
+      expect(item).toHaveAttribute('tabindex', '0')
     }
+  })
+
+  it('does nothing when a disabled item is activated', async () => {
+    renderApp(<Sidebar roomId={1} room={room} />)
+    const user = userEvent.setup()
+    const repairs = screen.getByRole('link', { name: 'Repairs' })
+    await user.click(repairs)
+    await user.keyboard('{Enter}')
+    expect(repairs).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page') // route unchanged
+  })
+
+  it('opens the tooltip when a disabled item receives keyboard focus', async () => {
+    renderApp(<Sidebar roomId={1} room={room} />)
+    screen.getByRole('link', { name: 'Repairs' }).focus()
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Coming in phase 2')
   })
 
   it('explains the disabled items in a tooltip', async () => {
