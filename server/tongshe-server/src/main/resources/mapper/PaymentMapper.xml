@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.tongshe.mapper.PaymentMapper">
+    <update id="repoint">
+        UPDATE payment SET share_id = #{newShareId} WHERE share_id = #{oldShareId}
+    </update>
+
+    <update id="cancelPending">
+        UPDATE payment SET status = 'CANCELLED' WHERE id = #{id} AND status = 'PENDING_VERIFY'
+    </update>
+
     <select id="findLiveByExpense" resultType="com.tongshe.pojo.entity.Payment">
         SELECT p.id, p.room_id, p.expense_id, p.share_id, p.payer_user_id, p.payee_user_id, p.amount, p.paid_at,
                p.method, p.attachment_id, p.status, p.reject_reason, p.created_at, p.verified_at,

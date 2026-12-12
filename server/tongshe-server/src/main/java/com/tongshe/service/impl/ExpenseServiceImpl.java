@@ -11,6 +11,7 @@ import com.tongshe.mapper.PaymentMapper;
 import com.tongshe.mapper.RoomMapper;
 import com.tongshe.mapper.RoomMemberMapper;
 import com.tongshe.mapper.UserMapper;
+import com.tongshe.pojo.dto.ExpenseUpdateDTO;
 import com.tongshe.pojo.dto.ExpenseUpsertDTO;
 import com.tongshe.pojo.entity.Expense;
 import com.tongshe.pojo.entity.ExpenseEvent;
@@ -20,6 +21,7 @@ import com.tongshe.pojo.entity.User;
 import com.tongshe.pojo.enums.ConfirmStatus;
 import com.tongshe.pojo.enums.EventType;
 import com.tongshe.pojo.enums.ExpenseStatus;
+import com.tongshe.pojo.enums.PaymentStatus;
 import com.tongshe.pojo.enums.SharePaymentStatus;
 import com.tongshe.pojo.enums.SplitMethod;
 import com.tongshe.pojo.vo.AttachmentVO;
@@ -95,16 +97,8 @@ public class ExpenseServiceImpl implements ExpenseService {
         long creatorId = CurrentUser.id();
 
         ValidInput in = validate(dto);
-        requireActiveMember(roomId, in.payerId(), "Payer");
-        for (Long userId : in.shares().keySet()) {
-            requireActiveMember(roomId, userId, "Participant");
-        }
-        if (in.occurredOn().isAfter(roomService.today())) {
-            throw new AppException(ErrorCode.VALIDATION, "The date cannot be in the future");
-        }
-        if (in.attachmentId() != null) {
-            attachmentService.requireInRoom(in.attachmentId(), roomId);
-        }
+        requireActiveMembers(roomId, in);
+        requireDateAndAttachment(roomId, in);
 
         // Serialize creations per room so "read the highest code, insert the next" cannot race (R12).
         roomMapper.lockById(roomId);
@@ -129,14 +123,7 @@ public class ExpenseServiceImpl implements ExpenseService {
                 .build();
         insertWithRetry(expense);
 
-        in.shares().forEach((userId, amount) -> shareMapper.insert(ExpenseShare.builder()
-                .expenseId(expense.getId())
-                .expenseVersion(1)
-                .userId(userId)
-                .amount(amount)
-                .confirmStatus(userId == creatorId ? ConfirmStatus.CONFIRMED : ConfirmStatus.PENDING)
-                .paymentStatus(userId == in.payerId() ? SharePaymentStatus.ADVANCED : SharePaymentStatus.UNPAID)
-                .build()));
+        insertShares(expense, 1, in);
 
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("amount", Money.format(in.total()));
@@ -144,6 +131,154 @@ public class ExpenseServiceImpl implements ExpenseService {
         events.record(expense.getId(), EventType.CREATED, payload);
 
         return detail(expense.getId());
+    }
+
+
+    private void requireActiveMembers(long roomId, ValidInput in) {
+        requireActiveMember(roomId, in.payerId(), "Payer");
+        for (Long userId : in.shares().keySet()) {
+            requireActiveMember(roomId, userId, "Participant");
+        }
+    }
+
+    private void requireDateAndAttachment(long roomId, ValidInput in) {
+        if (in.occurredOn().isAfter(roomService.today())) {
+            throw new AppException(ErrorCode.VALIDATION, "The date cannot be in the future");
+        }
+        if (in.attachmentId() != null) {
+            attachmentService.requireInRoom(in.attachmentId(), roomId);
+        }
+    }
+
+    /** R4: the original creator's share is CONFIRMED and the payer's is ADVANCED; everyone else PENDING and UNPAID. */
+    private void insertShares(Expense expense, int version, ValidInput in) {
+        in.shares().forEach((userId, amount) -> shareMapper.insert(ExpenseShare.builder()
+                .expenseId(expense.getId())
+                .expenseVersion(version)
+                .userId(userId)
+                .amount(amount)
+                .confirmStatus(userId.equals(expense.getCreatedBy()) ? ConfirmStatus.CONFIRMED : ConfirmStatus.PENDING)
+                .paymentStatus(userId == in.payerId() ? SharePaymentStatus.ADVANCED : SharePaymentStatus.UNPAID)
+                .build()));
+    }
+
+    @Override
+    @Transactional
+    public ExpenseDetailVO update(long expenseId, ExpenseUpdateDTO dto) {
+        long roomId = RoomContext.roomId();
+        if (dto == null || dto.version() == null) {
+            throw new AppException(ErrorCode.VALIDATION, "version is required");
+        }
+        Expense expense = expenseMapper.lockInRoom(expenseId, roomId);
+        if (expense == null) {
+            throw new AppException(ErrorCode.NOT_FOUND);
+        }
+        if (!ExpensePermissions.isActive(expense)) {
+            throw new AppException(ErrorCode.INVALID_STATE, "This expense has been voided");
+        }
+        if (dto.version().intValue() != expense.getVersion()) {
+            throw new AppException(ErrorCode.VERSION_CONFLICT,
+                    "This expense was updated by someone else. Reload to see the latest version.");
+        }
+        if (!ExpensePermissions.canEdit(expense, CurrentUser.id())) {
+            throw new AppException(ErrorCode.FORBIDDEN_ACTION, "Only the person who registered this expense can edit it");
+        }
+
+        ValidInput in = validate(dto.toUpsert());
+        requireDateAndAttachment(roomId, in);
+        List<ExpenseShare> oldShares = shareMapper.findByVersion(expenseId, expense.getVersion());
+        boolean reconfirm = changesReconfirmFields(expense, oldShares, dto, in);
+        if (reconfirm) {
+            requireActiveMembers(roomId, in);
+            if (ExpensePermissions.hasLivePayment(paymentMapper.findLiveByExpense(expenseId))) {
+                throw new AppException(ErrorCode.EXPENSE_LOCKED, "A payment has been recorded, so amounts and "
+                        + "participants can't change. Void and re-register instead.");
+            }
+        }
+
+        int newVersion = expense.getVersion() + 1;
+        expense.setTitle(in.title());
+        expense.setCategory(dto.category());
+        expense.setTotalAmount(in.total());
+        expense.setPayerId(in.payerId());
+        expense.setOccurredOn(in.occurredOn());
+        expense.setNote(in.note());
+        expense.setSplitMethod(dto.splitMethod());
+        expense.setAttachmentId(in.attachmentId());
+        expense.setVersion(newVersion);
+        expense.setUpdatedAt(clock.instant());
+        expenseMapper.updateFields(expense);
+
+        if (reconfirm) {
+            insertShares(expense, newVersion, in);
+        } else {
+            for (ExpenseShare old : oldShares) {
+                ExpenseShare carried = ExpenseShare.builder()
+                        .expenseId(expenseId).expenseVersion(newVersion).userId(old.getUserId())
+                        .amount(old.getAmount()).confirmStatus(old.getConfirmStatus())
+                        .paymentStatus(old.getPaymentStatus()).build();
+                shareMapper.insert(carried);
+                paymentMapper.repoint(old.getId(), carried.getId()); // R-12
+            }
+        }
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("version", newVersion);
+        payload.put("reconfirm", reconfirm);
+        events.record(expenseId, EventType.UPDATED, payload);
+        return detail(expenseId);
+    }
+
+    /** R-14: compares normalised values, not representations. The new shares encode participants and CUSTOM amounts. */
+    private static boolean changesReconfirmFields(Expense expense, List<ExpenseShare> oldShares, ExpenseUpdateDTO dto,
+                                                  ValidInput in) {
+        if (in.total().compareTo(expense.getTotalAmount()) != 0
+                || in.payerId() != expense.getPayerId()
+                || dto.splitMethod() != expense.getSplitMethod()
+                || oldShares.size() != in.shares().size()) {
+            return true;
+        }
+        for (ExpenseShare old : oldShares) {
+            BigDecimal next = in.shares().get(old.getUserId());
+            if (next == null || next.compareTo(old.getAmount()) != 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    @Transactional
+    public ExpenseDetailVO voidExpense(long expenseId, String reason) {
+        Expense expense = expenseMapper.lockInRoom(expenseId, RoomContext.roomId());
+        if (expense == null) {
+            throw new AppException(ErrorCode.NOT_FOUND);
+        }
+        if (!ExpensePermissions.isActive(expense)) {
+            throw new AppException(ErrorCode.INVALID_STATE, "This expense has already been voided");
+        }
+        if (!ExpensePermissions.canVoid(expense, CurrentUser.id())) {
+            throw new AppException(ErrorCode.FORBIDDEN_ACTION, "Only the person who registered this expense can void it");
+        }
+        String text = reason == null ? "" : reason.strip();
+        if (text.isEmpty() || text.length() > MAX_REASON) {
+            throw new AppException(ErrorCode.VALIDATION, "Reason must be 1 to " + MAX_REASON + " characters");
+        }
+
+        int cancelled = 0;
+        for (Payment p : paymentMapper.findLiveByExpense(expenseId)) {
+            if (p.getStatus() == PaymentStatus.PENDING_VERIFY && paymentMapper.cancelPending(p.getId()) == 1) {
+                shareMapper.resetUnpaid(p.getShareId());
+                cancelled++;
+            }
+        }
+        expenseMapper.markVoid(expenseId, text, clock.instant());
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("reason", text);
+        payload.put("cancelledPayments", cancelled);
+        events.record(expenseId, EventType.VOIDED, payload);
+        return detail(expenseId);
     }
 
     /**
@@ -228,6 +363,7 @@ public class ExpenseServiceImpl implements ExpenseService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public ExpenseDetailVO detail(long expenseId) {
         Expense expense = expenseMapper.findInRoom(expenseId, RoomContext.roomId());
         if (expense == null) {

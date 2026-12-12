@@ -19,6 +19,17 @@
         FROM expense WHERE id = #{id} AND room_id = #{roomId} FOR UPDATE
     </select>
 
+    <update id="updateFields">
+        UPDATE expense SET title = #{title}, category = #{category}, total_amount = #{totalAmount}, payer_id = #{payerId},
+            occurred_on = #{occurredOn}, note = #{note}, split_method = #{splitMethod}, attachment_id = #{attachmentId},
+            version = #{version}, updated_at = #{updatedAt}
+        WHERE id = #{id}
+    </update>
+
+    <update id="markVoid">
+        UPDATE expense SET status = 'VOID', void_reason = #{reason}, updated_at = #{updatedAt} WHERE id = #{id}
+    </update>
+
     <select id="maxSequence" resultType="int">
         SELECT COALESCE(MAX(CAST(SUBSTRING(code, CHAR_LENGTH(#{prefix}) + 1) AS UNSIGNED)), 0)
         FROM expense WHERE room_id = #{roomId} AND code LIKE CONCAT(#{prefix}, '%')

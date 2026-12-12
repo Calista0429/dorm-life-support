@@ -18,4 +18,7 @@ public interface ExpenseShareMapper {
 
     /** The shares of one version, ordered by userId, with the member's name. */
     List<ExpenseShare> findByVersion(@Param("expenseId") long expenseId, @Param("version") int version);
+
+    /** Back to UNPAID after a cancelled payment (R8). Returns the rows changed. */
+    int resetUnpaid(@Param("id") long id);
 }

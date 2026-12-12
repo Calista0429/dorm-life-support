@@ -3,7 +3,9 @@ package com.tongshe.controller;
 import com.tongshe.common.result.Result;
 import com.tongshe.pojo.dto.ConfirmDTO;
 import com.tongshe.pojo.dto.DisputeDTO;
+import com.tongshe.pojo.dto.ExpenseUpdateDTO;
 import com.tongshe.pojo.dto.ExpenseUpsertDTO;
+import com.tongshe.pojo.dto.VoidDTO;
 import com.tongshe.pojo.vo.ExpenseDetailVO;
 import com.tongshe.service.ExpenseService;
 import com.tongshe.service.impl.IdemRequest;
@@ -14,6 +16,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -37,6 +40,18 @@ public class ExpenseController {
         // Not in a transaction here: run() owns it, and the service's @Transactional joins it (R-8).
         return Result.success(idempotency.run(CurrentUser.id(), key, IdemRequest.of("expense.create", dto, roomId),
                 ExpenseDetailVO.class, () -> expenseService.create(dto)));
+    }
+
+    @PutMapping("/{id}")
+    public Result<ExpenseDetailVO> update(@PathVariable long roomId, @PathVariable long id,
+                                          @RequestBody ExpenseUpdateDTO dto) {
+        return Result.success(expenseService.update(id, dto));
+    }
+
+    @PostMapping("/{id}/void")
+    public Result<ExpenseDetailVO> voidExpense(@PathVariable long roomId, @PathVariable long id,
+                                               @RequestBody VoidDTO dto) {
+        return Result.success(expenseService.voidExpense(id, dto.reason()));
     }
 
     @PostMapping("/{id}/confirm")
