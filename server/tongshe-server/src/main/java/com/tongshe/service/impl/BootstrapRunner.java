@@ -19,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.Locale;
+import java.util.regex.Pattern;
 
 /** R16: on first run (empty user table) creates the admin, their room and the membership from configuration. */
 @Slf4j
@@ -56,6 +58,7 @@ public class BootstrapRunner implements ApplicationRunner {
         String building = required(cfg.getBuilding(), "building").trim();
         String roomNo = required(cfg.getRoomNo(), "room-no").trim();
         String timezone = required(cfg.getTimezone(), "timezone").trim();
+        validate(adminName, adminAccount, adminPassword, apartment, building, roomNo);
         ZoneId.of(timezone); // fail startup on an unknown zone instead of at the first date calculation
 
         Instant now = clock.instant();
@@ -68,6 +71,39 @@ public class BootstrapRunner implements ApplicationRunner {
         roomMemberMapper.insert(RoomMember.builder().roomId(room.getId()).userId(admin.getId())
                 .role(Role.ADMIN).status(MemberStatus.ACTIVE).joinedAt(now).build());
         log.info("Bootstrapped admin '{}' and room {} {} {}", adminAccount, apartment, building, roomNo);
+    }
+
+    private static final Pattern ACCOUNT = Pattern.compile("[A-Za-z0-9]{3,32}");
+
+    /** Applies the same limits as registration (R15) and the column widths; never echoes the password. */
+    private static void validate(String name, String account, String password, String apartment, String building,
+                                 String roomNo) {
+        if (name.length() > 20) {
+            throw invalid("admin-name", "must be 1-20 characters");
+        }
+        if (!ACCOUNT.matcher(account).matches()) {
+            throw invalid("admin-account", "must be 3-32 letters or digits");
+        }
+        if (!PasswordPolicy.lengthOk(password)) {
+            throw invalid("admin-password", "must be 8-64 characters");
+        }
+        if (PasswordPolicy.tooManyBytes(password)) {
+            throw invalid("admin-password", "is too long (at most 72 bytes in UTF-8)");
+        }
+        if (apartment.length() > 40) {
+            throw invalid("apartment", "must be at most 40 characters");
+        }
+        if (building.length() > 20) {
+            throw invalid("building", "must be at most 20 characters");
+        }
+        if (roomNo.length() > 20) {
+            throw invalid("room-no", "must be at most 20 characters");
+        }
+    }
+
+    private static IllegalStateException invalid(String property, String problem) {
+        String env = "TONGSHE_BOOTSTRAP_" + property.toUpperCase(Locale.ROOT).replace('-', '_');
+        return new IllegalStateException("tongshe.bootstrap." + property + " (" + env + ") " + problem);
     }
 
     private static String required(String value, String property) {

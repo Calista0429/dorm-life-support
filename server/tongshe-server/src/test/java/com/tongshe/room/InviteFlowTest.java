@@ -228,4 +228,23 @@ class InviteFlowTest extends IntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("VALIDATION"));
     }
+
+    @Test
+    void join_passwordOver72Bytes_400ValidationNotA500() throws Exception {
+        String code = fx.invite(roomWithAdmin());
+        String cjk = "密".repeat(25); // 25 characters but 75 UTF-8 bytes, over BCrypt's 72-byte limit
+        mvc.perform(post("/api/invites/" + code + "/join").contentType(MediaType.APPLICATION_JSON)
+                        .content(body("Wei", "wei01", cjk)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION"))
+                .andExpect(jsonPath("$.msg").value("Password is too long"));
+    }
+
+    @Test
+    void join_passwordExactly72Bytes_accepted() throws Exception {
+        String code = fx.invite(roomWithAdmin());
+        mvc.perform(post("/api/invites/" + code + "/join").contentType(MediaType.APPLICATION_JSON)
+                        .content(body("Wei", "wei01", "密".repeat(24))))
+                .andExpect(status().isOk());
+    }
 }

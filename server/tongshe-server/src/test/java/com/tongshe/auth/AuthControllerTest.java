@@ -49,6 +49,14 @@ class AuthControllerTest extends IntegrationTest {
     }
 
     @Test
+    void login_passwordOver72Bytes_isAnOrdinaryLoginFailure() throws Exception {
+        fx.user("Lin", "lin");
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(login("lin", "密".repeat(30))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value("LOGIN_FAILED"));
+    }
+
+    @Test
     void login_unknownAccount_returnsSameFailureAsWrongPassword() throws Exception {
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(login("ghost", "password123")))
                 .andExpect(status().isUnauthorized())

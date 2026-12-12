@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 /** R12: {@code E-yyyyMM-NNN}, the next number after the highest one in that room and month. */
 @Component
@@ -25,6 +26,6 @@ public class ExpenseCodeGenerator {
     public String next(long roomId, LocalDate occurredOn) {
         String prefix = "E-" + MONTH.format(occurredOn) + "-";
         int max = expenseMapper.maxSequence(roomId, prefix);
-        return prefix + String.format("%03d", max + 1);
+        return prefix + String.format(Locale.ROOT, "%03d", max + 1);
     }
 }

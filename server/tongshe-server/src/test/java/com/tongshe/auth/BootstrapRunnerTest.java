@@ -88,6 +88,40 @@ class BootstrapRunnerTest extends IntegrationTest {
         assertStartupFails("tongshe.bootstrap.room-no", "   ", "tongshe.bootstrap.room-no is required");
     }
 
+    @Test
+    void invalidName_failsNamingTheVariable() {
+        assertStartupFails("tongshe.bootstrap.admin-name", "N".repeat(21),
+                "tongshe.bootstrap.admin-name (TONGSHE_BOOTSTRAP_ADMIN_NAME) must be 1-20 characters");
+    }
+
+    @Test
+    void invalidAccount_failsNamingTheVariable() {
+        assertStartupFails("tongshe.bootstrap.admin-account", "li n!",
+                "tongshe.bootstrap.admin-account (TONGSHE_BOOTSTRAP_ADMIN_ACCOUNT) must be 3-32 letters or digits");
+    }
+
+    @Test
+    void shortPassword_failsWithoutEchoingIt() {
+        assertStartupFails("tongshe.bootstrap.admin-password", "short7!",
+                "tongshe.bootstrap.admin-password (TONGSHE_BOOTSTRAP_ADMIN_PASSWORD) must be 8-64 characters");
+    }
+
+    @Test
+    void passwordOver72Bytes_fails() {
+        assertStartupFails("tongshe.bootstrap.admin-password", "密".repeat(25),
+                "tongshe.bootstrap.admin-password (TONGSHE_BOOTSTRAP_ADMIN_PASSWORD) is too long (at most 72 bytes in UTF-8)");
+    }
+
+    @Test
+    void overlongApartmentBuildingAndRoomNo_fail() {
+        assertStartupFails("tongshe.bootstrap.apartment", "A".repeat(41),
+                "tongshe.bootstrap.apartment (TONGSHE_BOOTSTRAP_APARTMENT) must be at most 40 characters");
+        assertStartupFails("tongshe.bootstrap.building", "B".repeat(21),
+                "tongshe.bootstrap.building (TONGSHE_BOOTSTRAP_BUILDING) must be at most 20 characters");
+        assertStartupFails("tongshe.bootstrap.room-no", "R".repeat(21),
+                "tongshe.bootstrap.room-no (TONGSHE_BOOTSTRAP_ROOM_NO) must be at most 20 characters");
+    }
+
     /** Boots a second, minimal application context against the same database with one property overridden. */
     private void assertStartupFails(String overrideKey, String overrideValue, String expectedMessage) {
         SpringApplication app = new SpringApplicationBuilder(TongsheApplication.class)

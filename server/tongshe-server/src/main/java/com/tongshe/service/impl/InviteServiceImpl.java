@@ -142,8 +142,11 @@ public class InviteServiceImpl implements InviteService {
         if (!ACCOUNT.matcher(account).matches()) {
             throw validation("account must be 3-32 letters or digits.");
         }
-        if (password.length() < 8 || password.length() > 64) {
+        if (!PasswordPolicy.lengthOk(password)) {
             throw validation("password must be 8-64 characters.");
+        }
+        if (PasswordPolicy.tooManyBytes(password)) {
+            throw validation("Password is too long");
         }
         if (userMapper.findByAccount(account) != null) {
             throw new AppException(ErrorCode.ACCOUNT_TAKEN);
