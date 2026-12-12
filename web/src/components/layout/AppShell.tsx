@@ -1,7 +1,9 @@
+import { useEffect } from 'react'
 import { Outlet, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { useRoom } from '../../api/hooks/useRoom'
 import { useAuth } from '../../auth/authContext'
+import { saveLastRoom } from '../../lib/lastRoom'
 import { StateCard } from '../states/StateCard'
 import { Button } from '../ui/Button'
 import { ToastProvider } from '../ui/Toast'
@@ -20,6 +22,10 @@ export function AppShell() {
   const { me } = useAuth()
   const navigate = useNavigate()
   const { data: room, error, isError, refetch } = useRoom(roomId)
+
+  useEffect(() => {
+    if (room) saveLastRoom(room)
+  }, [room])
 
   const otherRoom = me?.rooms.find((r) => r.roomId !== roomId)
   // Nav links must never contain NaN; fall back to the user's first room while showing the access card.

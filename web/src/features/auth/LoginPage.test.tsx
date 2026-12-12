@@ -4,6 +4,8 @@ import { http } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { RootRedirect } from '../../auth/RootRedirect'
 import { token } from '../../auth/token'
+import { saveLastRoom } from '../../lib/lastRoom'
+import { room } from '../../test/fixtures'
 import { fail, server } from '../../test/server'
 import { renderAuthRoutes } from '../../test/render'
 import { JoinPage } from './JoinPage'
@@ -84,5 +86,29 @@ describe('LoginPage', () => {
   it('links to the join page', () => {
     renderLogin()
     expect(screen.getByRole('link', { name: 'Join with an invite code' })).toHaveAttribute('href', '/join')
+  })
+
+  describe('hero room card', () => {
+    it('is absent when no room is remembered on this device', () => {
+      renderLogin()
+      expect(screen.queryByText('Qinghe Residence')).not.toBeInTheDocument()
+      expect(screen.queryByText(/Everyday life/)).not.toBeInTheDocument()
+      expect(screen.getByText(/One room\./)).toBeInTheDocument()
+    })
+
+    it('shows the last room with initials and member count', () => {
+      saveLastRoom(room)
+      renderLogin()
+      expect(screen.getByText('Qinghe Residence')).toBeInTheDocument()
+      expect(screen.getByText('602')).toBeInTheDocument()
+      for (const initial of ['L', 'Z', 'C', 'X']) expect(screen.getByText(initial)).toBeInTheDocument()
+      expect(screen.getByText('Everyday life, shared by four')).toBeInTheDocument()
+    })
+
+    it('ignores corrupted storage', () => {
+      localStorage.setItem('tongshe.lastRoom', '{oops')
+      renderLogin()
+      expect(screen.queryByText(/Everyday life/)).not.toBeInTheDocument()
+    })
   })
 })

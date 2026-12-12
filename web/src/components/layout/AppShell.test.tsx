@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fail } from '../../test/server'
 import { server } from '../../test/server'
 import { renderApp } from '../../test/render'
+import { loadLastRoom } from '../../lib/lastRoom'
 import { AppShell } from './AppShell'
 
 describe('AppShell', () => {
@@ -18,6 +19,12 @@ describe('AppShell', () => {
     expect(await screen.findByText('Tongshe / Qinghe Residence · Building 3, Room 602')).toBeInTheDocument()
     expect(screen.getByText('December 2026')).toBeInTheDocument()
     expect(screen.queryByText(/Sample data/)).not.toBeInTheDocument()
+  })
+
+  it('remembers the room for the login page once it loads', async () => {
+    renderApp(<AppShell />)
+    await screen.findByText('December 2026')
+    expect(loadLastRoom()).toMatchObject({ apartment: 'Qinghe Residence', roomNo: '602', memberCount: 4 })
   })
 
   it('rolls over to the next month using the room timezone, not UTC', async () => {

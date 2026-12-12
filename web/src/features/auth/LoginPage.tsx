@@ -10,6 +10,7 @@ import { Button, buttonClass } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { Field } from '../../components/ui/Field'
 import { Input } from '../../components/ui/Input'
+import { loadLastRoom, sharedByCopy, type LastRoom } from '../../lib/lastRoom'
 import { safeNext } from '../../lib/safeNext'
 
 const schema = z.object({
@@ -18,9 +19,7 @@ const schema = z.object({
 })
 type LoginValues = z.infer<typeof schema>
 
-const MEMBERS: { initial: string; warm?: boolean }[] = [{ initial: 'L' }, { initial: 'Z' }, { initial: 'C' }, { initial: 'X', warm: true }]
-
-function Hero() {
+function Hero({ lastRoom }: { lastRoom: LastRoom | null }) {
   return (
     <aside className="hidden w-[640px] shrink-0 flex-col bg-nav px-16 pt-[55px] lg:flex">
       <Brand tone="dark" />
@@ -34,25 +33,26 @@ function Hero() {
         <br />
         Less admin. More time for life.
       </p>
-      <div className="mt-[116px] ml-1 flex h-[280px] w-[502px] flex-col rounded-[24px] bg-nav-card pt-[27px] pl-8">
-        <p className="text-base leading-6 text-nav-muted">Qinghe Residence</p>
-        <p className="-ml-0.5 mt-[15px] text-[94px] leading-[141px] font-bold text-white">602</p>
-        <div className="mt-[3px] flex items-center">
-          <div className="flex gap-4">
-            {MEMBERS.map((m) => (
-              <span
-                key={m.initial}
-                aria-hidden
-                className={`flex size-[42px] items-center justify-center rounded-full text-sm font-bold text-green ${m.warm ? 'bg-plate-avatar-warm' : 'bg-plate-avatar'}`}
-              >
-                {m.initial}
-              </span>
-            ))}
+      {lastRoom && (
+        <div className="mt-[116px] ml-1 flex h-[280px] w-[502px] flex-col rounded-[24px] bg-nav-card pt-[27px] pl-8">
+          <p className="text-base leading-6 text-nav-muted">{lastRoom.apartment}</p>
+          <p className="-ml-0.5 mt-[15px] text-[94px] leading-[141px] font-bold text-white">{lastRoom.roomNo}</p>
+          <div className="mt-[3px] flex items-center">
+            <div className="flex gap-4">
+              {lastRoom.initials.map((initial, i) => (
+                <span
+                  key={i}
+                  className={`flex size-[42px] items-center justify-center rounded-full text-sm font-bold text-green ${i === 3 ? 'bg-plate-avatar-warm' : 'bg-plate-avatar'}`}
+                >
+                  {initial}
+                </span>
+              ))}
+            </div>
+            <p className="ml-[52px] text-sm text-nav-muted">{sharedByCopy(lastRoom.memberCount)}</p>
           </div>
-          <p className="ml-[52px] text-sm text-nav-muted">Everyday life, shared by four</p>
         </div>
-      </div>
-      <p className="mt-[87px] ml-px text-[13px] leading-5 text-nav-muted">Tongshe · Dorm Life Support</p>
+      )}
+      <p className={`${lastRoom ? 'mt-[87px]' : 'mt-auto pb-[53px]'} ml-px text-[13px] leading-5 text-nav-muted`}>Tongshe · Dorm Life Support</p>
     </aside>
   )
 }
@@ -62,6 +62,7 @@ export function LoginPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const expired = params.get('expired') === '1'
+  const [lastRoom] = useState(loadLastRoom)
   const [formError, setFormError] = useState<string | null>(null)
   const [forgotOpen, setForgotOpen] = useState(false)
   const {
@@ -83,7 +84,7 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-screen bg-bg">
-      <Hero />
+      <Hero lastRoom={lastRoom} />
       <main className="min-w-0 flex-1 px-6 pt-[194px] lg:px-0">
         <div className="mx-auto w-[468px] max-w-full lg:mx-0 lg:ml-[148px]">
           <h1 className="text-[34px] leading-[51px] font-bold text-ink">Welcome back to Tongshe</h1>
