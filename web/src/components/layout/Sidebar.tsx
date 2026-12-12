@@ -11,6 +11,7 @@ import toolIcon from '../../assets/icons/tool.svg'
 import type { RoomVO } from '../../api/types'
 import { useAuth } from '../../auth/authContext'
 import { Avatar } from '../ui/Avatar'
+import { Brand } from '../ui/Brand'
 import { MaskIcon } from '../ui/MaskIcon'
 import { Tooltip } from '../ui/Tooltip'
 import { RoomSwitcher } from './RoomSwitcher'
@@ -37,18 +38,7 @@ export function Sidebar({ roomId, room }: { roomId: number; room?: RoomVO }) {
   const base = `/rooms/${roomId}`
   return (
     <aside className="sticky top-0 flex h-screen min-h-[1000px] w-56 shrink-0 flex-col bg-nav">
-      <div className="flex items-start gap-3 px-6 pt-[29px]">
-        <span aria-hidden className="relative mt-px block size-[38px] shrink-0 rounded-[10px] bg-nav-mark">
-          <i className="absolute top-[9px] left-[9px] size-2 rounded-[2px] bg-mark-fg" />
-          <i className="absolute top-[9px] left-[21px] size-2 rounded-[2px] bg-mark-fg" />
-          <i className="absolute top-[21px] left-[9px] size-2 rounded-[2px] bg-mark-fg" />
-          <i className="absolute top-[21px] left-[21px] size-2 rounded-[2px] bg-orange" />
-        </span>
-        <div>
-          <p className="text-[25px] leading-[38px] font-bold text-white">Tongshe</p>
-          <p className="-mt-1 text-[11px] leading-[17px] whitespace-nowrap text-nav-muted">Better living, together</p>
-        </div>
-      </div>
+      <Brand tone="dark" className="px-6 pt-[29px]" />
 
       <div className="mt-9">
         <RoomSwitcher room={room} roomId={roomId} />

@@ -19,8 +19,8 @@ export function Field({
   const errorId = `${id}-error`
   const describedBy = [hint && hintId, error && errorId].filter(Boolean).join(' ') || undefined
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[13px] font-medium text-ink">
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="text-[13px] leading-5 font-medium text-ink">
         {label}
       </label>
       {children({ id, 'aria-describedby': describedBy, invalid: Boolean(error) })}

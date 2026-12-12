@@ -1,26 +1,18 @@
-import { useEffect } from 'react'
-import { Navigate, Outlet, useLocation, useNavigate } from 'react-router'
+import { Navigate, Outlet, useLocation } from 'react-router'
+import { AuthError, AuthLoading } from './AuthStatus'
 import { useAuth } from './authContext'
 import { token } from './token'
 
 export function RequireAuth() {
-  const { me, loading, logout } = useAuth()
+  const { me, loading, error, expired, retry } = useAuth()
   const location = useLocation()
-  const navigate = useNavigate()
-
-  useEffect(() => {
-    const onUnauthorized = () => {
-      logout()
-      navigate('/login?expired=1', { replace: true })
-    }
-    window.addEventListener('tongshe:unauthorized', onUnauthorized)
-    return () => window.removeEventListener('tongshe:unauthorized', onUnauthorized)
-  }, [logout, navigate])
 
   if (token.get() === null) {
+    if (expired) return <Navigate to="/login?expired=1" replace />
     const next = encodeURIComponent(location.pathname + location.search)
     return <Navigate to={`/login?next=${next}`} replace />
   }
-  if (loading || !me) return null
+  if (error) return <AuthError onRetry={retry} />
+  if (loading || !me) return <AuthLoading />
   return <Outlet />
 }

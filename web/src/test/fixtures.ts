@@ -1,6 +1,7 @@
 // The December 2026 sample for Room 602 (Task 12). Current user is Lin Xiao (id 1).
 import type {
   ConfirmStatus,
+  InvitePreviewVO,
   ExpenseDetailVO,
   ExpenseListItemVO,
   MeVO,
@@ -27,6 +28,17 @@ export const me: MeVO = {
   name: 'Lin Xiao',
   account: 'linxiao',
   rooms: [{ roomId: ROOM_ID, apartment: 'Qinghe Residence', building: 'Building 3', roomNo: '602', role: 'ADMIN' }],
+}
+
+export const INVITE_CODE = 'QH6028'
+
+export const invitePreview: InvitePreviewVO = {
+  roomId: ROOM_ID,
+  apartment: 'Qinghe Residence',
+  building: 'Building 3',
+  roomNo: '602',
+  adminName: 'Lin Xiao',
+  memberCount: 4,
 }
 
 export const room: RoomVO = {

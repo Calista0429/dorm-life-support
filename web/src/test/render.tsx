@@ -3,12 +3,18 @@ import { render } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { createQueryClient } from '../api/queryClient'
+import { AuthProvider } from '../auth/AuthProvider'
 import { AuthContext, type AuthContextValue } from '../auth/authContext'
+import { ToastProvider } from '../components/ui/Toast'
 import { me } from './fixtures'
+import { RoomProbe } from './RoomProbe'
 
 const auth: AuthContextValue = {
   me,
   loading: false,
+  error: null,
+  expired: false,
+  retry: () => {},
   login: async () => {},
   loginWithToken: async () => {},
   logout: () => {},
@@ -31,4 +37,24 @@ export function renderApp(
     </QueryClientProvider>,
   )
   return { queryClient, ...result }
+}
+
+/** Renders the real providers (auth, toast, query) with the auth routes and a room probe, starting at `route`. */
+export function renderAuthRoutes(route: string, { login, join, root }: { login: ReactElement; join: ReactElement; root: ReactElement }) {
+  return render(
+    <QueryClientProvider client={createQueryClient()}>
+      <MemoryRouter initialEntries={[route]}>
+        <ToastProvider>
+          <AuthProvider>
+            <Routes>
+              <Route path="/login" element={login} />
+              <Route path="/join" element={join} />
+              <Route path="/rooms/:roomId/*" element={<RoomProbe />} />
+              <Route path="*" element={root} />
+            </Routes>
+          </AuthProvider>
+        </ToastProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
 }

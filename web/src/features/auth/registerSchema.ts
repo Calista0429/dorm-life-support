@@ -1,0 +1,13 @@
+import { z } from 'zod'
+
+/** Mirrors R15: name 1-20, account 3-32 of [A-Za-z0-9], password 8-64. */
+export const registerSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Enter your name').max(20, 'Use 20 characters or fewer'),
+    account: z.string().trim().regex(/^[A-Za-z0-9]{3,32}$/, 'Use 3 to 32 letters or digits'),
+    password: z.string().min(8, 'Use 8 to 64 characters').max(64, 'Use 8 to 64 characters'),
+    confirm: z.string(),
+  })
+  .refine((v) => v.password === v.confirm, { path: ['confirm'], message: 'Passwords do not match' })
+
+export type RegisterValues = z.input<typeof registerSchema>

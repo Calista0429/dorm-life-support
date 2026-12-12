@@ -28,6 +28,10 @@
   --color-avatar: #d7e6dd;
   --color-table: #f7f9f6;
 
+  /* Login hero room plate (Figma 16:331) */
+  --color-plate-avatar: #d5e4da;
+  --color-plate-avatar-warm: #eacba0;
+
   --radius-input: 8px;
   --radius-panel: 14px;
   --radius-badge: 6px;

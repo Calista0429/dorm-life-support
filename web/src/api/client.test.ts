@@ -72,3 +72,33 @@ describe('apiFetch', () => {
     await expect(apiFetch('/api/html')).rejects.toMatchObject({ errorCode: 'NETWORK' })
   })
 })
+
+describe('apiFetch edge cases', () => {
+  it('does not clear the token or fire tongshe:unauthorized on 401 LOGIN_FAILED', async () => {
+    token.set('keep-me')
+    server.use(
+      http.post('*/api/auth/login', () =>
+        HttpResponse.json({ code: 0, msg: 'bad', errorCode: 'LOGIN_FAILED', data: null }, { status: 401 }),
+      ),
+    )
+    const listener = vi.fn()
+    window.addEventListener('tongshe:unauthorized', listener)
+    await expect(apiFetch('/api/auth/login', { method: 'POST', body: {} })).rejects.toMatchObject({ errorCode: 'LOGIN_FAILED' })
+    window.removeEventListener('tongshe:unauthorized', listener)
+    expect(token.get()).toBe('keep-me')
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('sends a FormData body without forcing a JSON Content-Type', async () => {
+    const spy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ code: 1, msg: null, errorCode: null, data: null })))
+    const form = new FormData()
+    form.append('file', new Blob(['x']), 'a.png')
+    await apiFetch('/api/upload', { method: 'POST', body: form })
+    const init = spy.mock.calls[0][1] as RequestInit
+    expect(init.body).toBe(form)
+    expect(Object.keys(init.headers as Record<string, string>).map((h) => h.toLowerCase())).not.toContain('content-type')
+    spy.mockRestore()
+  })
+})
