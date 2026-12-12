@@ -9,7 +9,7 @@ Tongshe is a shared-expense app for people who live in the same dorm room. Roomm
 | Phase | Scope | State |
 | --- | --- | --- |
 | 1 | Accounts and room invites, shared expenses with equal or custom splits, share confirmation and disputes, receipts, recording and verifying offline payments, voiding and copying expenses, overview and ledger | Done |
-| 2 | Repair requests and technician workflow | Planned |
+| 2 | Shared purchases, repair requests and technician workflow | Planned |
 | 3 | Notifications and further room features | Planned |
 
 ## Architecture

@@ -51,7 +51,7 @@ Secrets are **not** committed. All settings come from `TONGSHE_*` environment va
 
 ## Module layout
 
-- **tongshe-common**: infrastructure with no business logic. `com.tongshe.common.*`: `Result`/`PageResult` envelopes, exceptions, `BaseContext` (current user id, a ThreadLocal), constants, `@ConfigurationProperties` classes.
+- **tongshe-common**: infrastructure with no business logic. `com.tongshe.common.*`: `Result`/`PageResult` envelopes, exceptions, `BaseContext` (current user id, a ThreadLocal), constants. The `@ConfigurationProperties` classes (`TongsheProperties`) live in `tongshe-server`, under `config/`.
 - **tongshe-pojo**: plain data objects only (`entity`, `dto`, `vo`, `enums`). No Spring, no logic.
 - **tongshe-server**: the application. Entry point `com.tongshe.TongsheApplication`, plus config, web layer, controllers, services, MyBatis mappers, and Flyway migrations in `src/main/resources/db/migration`.
 
@@ -61,7 +61,7 @@ Secrets are **not** committed. All settings come from `TONGSHE_*` environment va
 - **Schema:** managed by Flyway only. Never edit an applied migration; add `V{n}__description.sql`. Tables are InnoDB `utf8mb4`.
 - **Time:** inject `java.time.Clock` (bean in `config/ClockConfig`) and never call `Instant.now()` directly, so tests can move time. Timestamps are `Instant`, stored as UTC `DATETIME(3)`; the JVM default timezone is UTC. Calendar dates are `LocalDate`.
 - **Money:** `BigDecimal` in Java, `DECIMAL(10,2)` in MySQL. Never use floating point.
-- **Timestamps auto-fill (AOP):** a mapper method annotated `@AutoFill(OperationType.INSERT|UPDATE)` gets `createdAt` (INSERT only) and `updatedAt` set from the `Clock` by `AutoFillAspect`. The entity is the method's first argument.
+- **Timestamps:** set explicitly from the injected `Clock` in services (for example `createdAt(clock.instant())`). The `@AutoFill` annotation and `AutoFillAspect` exist (a mapper method annotated `@AutoFill(OperationType.INSERT|UPDATE)` would get `createdAt`/`updatedAt` set from the `Clock`), but no mapper uses them today. Don't assume timestamps are filled for you.
 - **Exceptions:** `web/GlobalExceptionHandler` turns exceptions into `Result` error bodies. Don't catch-and-wrap in controllers.
 - **Redis:** the dependency and `RedisConfiguration` remain, but phase 1 business logic must not depend on Redis.
 - **API docs:** springdoc-openapi, at `/swagger-ui.html` and `/v3/api-docs`.
