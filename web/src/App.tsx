@@ -9,6 +9,7 @@ import { AppShell } from './components/layout/AppShell'
 import { ToastProvider } from './components/ui/Toast'
 import { JoinPage } from './features/auth/JoinPage'
 import { LoginPage } from './features/auth/LoginPage'
+import { OverviewPage } from './features/overview/OverviewPage'
 
 const queryClient = createQueryClient()
 // Development-only preview route; `import.meta.env.DEV` is a build-time constant, so this is dropped from production.
@@ -40,7 +41,7 @@ export default function App() {
               )}
               <Route element={<RequireAuth />}>
                 <Route path="/rooms/:roomId" element={<AppShell />}>
-                  <Route index element={<PagePlaceholder />} />
+                  <Route index element={<OverviewPage />} />
                   <Route path="*" element={<PagePlaceholder />} />
                 </Route>
               </Route>

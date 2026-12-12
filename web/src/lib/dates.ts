@@ -37,3 +37,22 @@ export function currentMonth(timeZone: string, now: Date = new Date()): string {
   const get = (type: string) => parts.find((p) => p.type === type)!.value
   return `${get('year')}-${get('month')}`
 }
+
+const dayKey = (d: Date, timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(d) // "2026-12-10"
+
+/** "Good morning" before 12:00, "Good afternoon" before 18:00, otherwise "Good evening" (hour in `timeZone`). */
+export function greetingFor(timeZone: string, now: Date = new Date()): string {
+  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', hourCycle: 'h23' }).format(now))
+  return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+}
+
+/** Activity-feed stamp in `timeZone`: today -> "10:32", yesterday -> "Yesterday", older -> "Dec 7". */
+export function activityStamp(instant: string, timeZone: string, now: Date = new Date()): string {
+  const when = new Date(instant)
+  const day = dayKey(when, timeZone)
+  const today = dayKey(now, timeZone)
+  if (day === today) return time(instant, timeZone)
+  const [y, m, d] = today.split('-').map(Number)
+  if (day === dayKey(new Date(Date.UTC(y, m - 1, d - 1, 12)), 'UTC')) return 'Yesterday'
+  return shortDate(day)
+}

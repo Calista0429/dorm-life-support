@@ -1,6 +1,6 @@
 import { cx } from './cx'
 
-const tones = { mint: 'bg-mint', avatar: 'bg-avatar' } as const
+const tones = { mint: 'bg-mint', avatar: 'bg-avatar', ledger: 'bg-ledger-avatar', ledgerWarm: 'bg-ledger-avatar-warm' } as const
 
 /** Initial-in-a-circle; the name is exposed to assistive tech. */
 export function Avatar({ name, tone = 'mint', className }: { name: string; tone?: keyof typeof tones; className?: string }) {

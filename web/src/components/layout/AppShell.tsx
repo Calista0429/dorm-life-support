@@ -6,7 +6,6 @@ import { useAuth } from '../../auth/authContext'
 import { saveLastRoom } from '../../lib/lastRoom'
 import { StateCard } from '../states/StateCard'
 import { Button } from '../ui/Button'
-import { ToastProvider } from '../ui/Toast'
 import { Footer } from './Footer'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
@@ -48,17 +47,15 @@ export function AppShell() {
   }
 
   return (
-    <ToastProvider>
-      <div className="flex min-h-screen">
-        <Sidebar roomId={navRoomId} room={room} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <TopBar room={room} />
-          <main className="flex-1 px-8 pt-[33px] pb-6">{content}</main>
-          <div className="px-8">
-            <Footer room={room} />
-          </div>
+    <div className="flex min-h-screen">
+      <Sidebar roomId={navRoomId} room={room} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar room={room} />
+        <main className="flex-1 px-8 pt-[33px] pb-6">{content}</main>
+        <div className="px-8">
+          <Footer room={room} />
         </div>
       </div>
-    </ToastProvider>
+    </div>
   )
 }

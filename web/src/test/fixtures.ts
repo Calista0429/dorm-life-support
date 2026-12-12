@@ -154,7 +154,7 @@ export const overview: OverviewVO = {
   toVerify: [],
   recentExpenses: expenseList,
   activity: expenseList.map((e) => ({
-    type: 'CREATED', actorName: e.payerName, expenseId: e.id, expenseTitle: e.title, payload: {},
+    type: 'CREATED', actorName: e.payerName, expenseId: e.id, expenseTitle: e.title, payload: { amount: e.totalAmount, participantCount: 4 },
     createdAt: `${e.occurredOn}T02:00:00Z`,
   })),
 }

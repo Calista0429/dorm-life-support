@@ -32,6 +32,11 @@
   --color-plate-avatar: #d5e4da;
   --color-plate-avatar-warm: #eacba0;
 
+  /* Overview ledger card (Figma 16:449) */
+  --color-ledger-avatar: #d2e2d5;
+  --color-ledger-avatar-warm: #e9d6b7;
+  --color-ledger-box: #dceadc;
+
   --radius-input: 8px;
   --radius-panel: 14px;
   --radius-badge: 6px;
