@@ -927,6 +927,29 @@ describe('repair costs', () => {
     expect(screen.queryByText(/Linked repair/)).not.toBeInTheDocument()
   })
 
+  it('a 500 on the ticket shows the load-failed state and no form; Retry then shows the linked, prefilled form', async () => {
+    let n = 0
+    server.use(http.get('*/api/rooms/1/repairs/7', () => (++n <= 3 ? fail(500, 'INTERNAL', 'boom') : ok(ticket()))))
+    const user = userEvent.setup()
+    renderForm('/rooms/1/expenses/new?repairId=7')
+    const retry = await screen.findByRole('button', { name: /retry|try again/i }, { timeout: 8000 })
+    expect(screen.queryByLabelText(/expense name/i)).not.toBeInTheDocument()
+    await user.click(retry)
+    expect(await screen.findByLabelText(/expense name/i)).toHaveValue('Leaking balcony tap')
+    expect(screen.getByRole('link', { name: 'R-202612-003 · Leaking balcony tap' })).toBeInTheDocument()
+  }, 15000)
+
+  it('does not render the form until the ticket resolves', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    server.use(http.get('*/api/rooms/1/repairs/7', async () => { await gate; return ok(ticket()) }))
+    renderForm('/rooms/1/expenses/new?repairId=7')
+    expect(await screen.findByRole('status', { name: /loading expense form/i })).toBeInTheDocument()
+    expect(screen.queryByLabelText(/expense name/i)).not.toBeInTheDocument()
+    release()
+    expect(await screen.findByLabelText(/expense name/i)).toHaveValue('Leaking balcony tap')
+  })
+
   it('shows the server message when the link is rejected', async () => {
     serveTicket()
     spyPost(() => fail(400, 'VALIDATION', "This repair can't be linked"))

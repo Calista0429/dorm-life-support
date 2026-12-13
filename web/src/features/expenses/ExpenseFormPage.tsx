@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
+import { ApiError } from '../../api/client'
 import { useExpense } from '../../api/hooks/useExpense'
 import { useRepair } from '../../api/hooks/useRepair'
 import { useRoom } from '../../api/hooks/useRoom'
@@ -35,11 +36,14 @@ export function ExpenseFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const source = useExpense(roomId, sourceId, { enabled: !Number.isNaN(sourceId), live: false })
   // A repair cost is linked from `?repairId=` (fresh) or inherited from the copied expense; a withdrawn ticket is never linked.
   const freshRepairId = mode === 'create' && Number.isNaN(sourceId) ? positiveInt(search.get('repairId')) : NaN
-  const ticket = useRepair(roomId, freshRepairId, { enabled: !Number.isNaN(freshRepairId) })
+  const ticket = useRepair(roomId, freshRepairId, { enabled: !Number.isNaN(freshRepairId), live: false }) // pinned like the copy source: a refetch must not remount the form
   const [resetKey, setResetKey] = useState(0)
 
   if ((room.isError && !room.data) || (source.isError && !source.data))
     return <StateCard preset="loadFailed" onAction={() => void Promise.all([room.refetch(), source.refetch()])} />
+  // A missing ticket (404) just means no link; any other failure must not silently yield an unlinked form.
+  if (ticket.isError && !(ticket.error instanceof ApiError && ticket.error.status === 404))
+    return <StateCard preset="loadFailed" onAction={() => void ticket.refetch()} />
   if (!Number.isNaN(freshRepairId) && ticket.isPending) return <Skeleton />
   if (!room.data || !me || (!Number.isNaN(sourceId) && !source.data)) return <Skeleton />
   if (mode === 'edit' && Number.isNaN(sourceId)) return <StateCard preset="loadFailed" onAction={() => window.location.reload()} />
