@@ -72,7 +72,8 @@ describe('LedgerPage', () => {
   it('shows the three stat cards from the month summary', async () => {
     const seen = spySummary()
     renderLedger()
-    expect(await screen.findByText('¥ 1,248.60')).toBeInTheDocument()
+    // First test in the file pays the cold start (room + summary round trips); under a loaded full run that exceeds findBy's 1s default.
+    expect(await screen.findByText('¥ 1,248.60', undefined, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.getByText('4 expenses · ¥ 312.15 per person')).toBeInTheDocument()
     expect(screen.getByText('2 items')).toBeInTheDocument()
     expect(screen.getByText('¥ 262.15')).toBeInTheDocument()
