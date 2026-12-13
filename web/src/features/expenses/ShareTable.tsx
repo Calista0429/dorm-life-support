@@ -62,7 +62,7 @@ export function ShareTable({
                     {p.attachmentId != null && (
                       <>
                         <br />
-                        <ReceiptLink roomId={roomId} attachmentId={p.attachmentId} />
+                        <ReceiptLink roomId={roomId} attachmentId={p.attachmentId} label={`View ${s.name}'s payment receipt`} />
                       </>
                     )}
                   </p>

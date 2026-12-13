@@ -76,7 +76,7 @@ mvn -q install -DskipTests
 mvn -pl tongshe-server spring-boot:run
 ```
 
-On first start with an empty user table, the backend creates the admin and the room from the bootstrap variables. `TONGSHE_BOOTSTRAP_TIMEZONE` sets the room time zone (default `Asia/Shanghai`). Roommates join afterwards with an invite code that the admin generates on the Room & members page.
+On first start with an empty user table, the backend creates the admin and the room from the bootstrap variables. `TONGSHE_BOOTSTRAP_TIMEZONE` sets the room time zone (default `Asia/Shanghai`). The bootstrap admin must satisfy the same limits as registration: the account is 3–32 letters or digits, and the password is 8–64 characters and at most 72 UTF-8 bytes. Roommates join afterwards with an invite code that the admin generates on the Room & members page.
 
 **Choose your own admin password and JWT secret.** This app handles real money and real people's debts, so do not reuse the placeholders above or any shared example value, and never commit them.
 

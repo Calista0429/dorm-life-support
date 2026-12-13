@@ -10,7 +10,7 @@ export const registerSchema = z
       .min(8, 'Use 8 to 64 characters')
       .max(64, 'Use 8 to 64 characters')
       // BCrypt only takes 72 bytes; a long CJK password can pass 64 characters and still exceed it.
-      .refine((v) => new TextEncoder().encode(v).length <= 72, 'Password is too long'),
+      .refine((v) => new TextEncoder().encode(v).length <= 72, 'Use at most 72 bytes; try a shorter password'),
     confirm: z.string(),
   })
   .refine((v) => v.password === v.confirm, { path: ['confirm'], message: 'Passwords do not match' })

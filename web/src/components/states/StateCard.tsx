@@ -57,7 +57,7 @@ export const statePresets = {
   expenseUpdated: {
     icon: refreshAmberIcon,
     title: 'Expense updated',
-    lines: ['The amount or members have changed.', 'Review the latest version and confirm.'],
+    lines: ['This expense has changed since you opened it.', 'Review the latest version.'],
     action: 'View latest expense',
     variant: 'soft',
   },

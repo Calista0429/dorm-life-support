@@ -206,9 +206,16 @@ describe('payee view (#6)', () => {
   it('links the payer\'s receipt beside the payment line, and only where one was attached', async () => {
     renderDetail(6)
     await screen.findByText('Cleaning supplies')
-    const links = screen.getAllByRole('link', { name: 'View receipt' })
+    const links = screen.getAllByRole('link', { name: /payment receipt/ })
     expect(links).toHaveLength(1)
     expect(links[0]).toHaveAttribute('href', '/rooms/1/attachments/77')
+  })
+
+  it('receipt link names the member', async () => {
+    renderDetail(6)
+    await screen.findByText('Cleaning supplies')
+    const link = screen.getByRole('link', { name: "View Chen Yi's payment receipt" })
+    expect(link).toHaveTextContent('View receipt')
   })
 
   it('verifies with an Idempotency-Key and shows the settled share', async () => {

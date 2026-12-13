@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router'
+import { NavLink, useLocation } from 'react-router'
 import bagIcon from '../../assets/icons/bag.svg'
 import bellIcon from '../../assets/icons/bell.svg'
 import billIcon from '../../assets/icons/bill.svg'
@@ -36,6 +36,8 @@ const items: Item[] = [
 export function Sidebar({ roomId, room }: { roomId: number; room?: RoomVO }) {
   const { me, logout } = useAuth()
   const base = `/rooms/${roomId}`
+  // The receipt page belongs to an expense, so keep Expenses highlighted there.
+  const onReceipt = useLocation().pathname.startsWith(`${base}/attachments/`)
   return (
     <aside className="sticky top-0 flex h-screen min-h-[1000px] w-56 shrink-0 flex-col bg-nav">
       <Brand tone="dark" className="px-6 pt-[29px]" />
@@ -52,7 +54,7 @@ export function Sidebar({ roomId, room }: { roomId: number; room?: RoomVO }) {
               to={item.to ? `${base}/${item.to}` : base}
               end={item.end}
               className={({ isActive }) =>
-                `${itemClass} focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-nav-muted ${isActive ? 'bg-nav-active font-bold text-white' : ''}`
+                `${itemClass} focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-nav-muted ${isActive || (item.to === 'expenses' && onReceipt) ? 'bg-nav-active font-bold text-white' : ''}`
               }
             >
               <MaskIcon src={item.icon} size={20} />

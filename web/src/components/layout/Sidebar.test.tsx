@@ -23,6 +23,12 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: 'Repairs' })).toHaveAttribute('href', '/rooms/1/repairs')
   })
 
+  it('highlights Expenses on a receipt page', () => {
+    renderApp(<Sidebar roomId={1} room={room} />, { route: '/rooms/1/attachments/7' })
+    expect(screen.getByRole('link', { name: 'Expenses' })).toHaveClass('bg-nav-active')
+    expect(screen.getByRole('link', { name: 'Repairs' })).not.toHaveClass('bg-nav-active')
+  })
+
   it('Notifications tooltip says Coming in phase 3', async () => {
     renderApp(<Sidebar roomId={1} room={room} />)
     await userEvent.hover(screen.getByText('Notifications'))

@@ -237,7 +237,7 @@ class InviteFlowTest extends IntegrationTest {
                         .content(body("Wei", "wei01", cjk)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("VALIDATION"))
-                .andExpect(jsonPath("$.msg").value("Password is too long"));
+                .andExpect(jsonPath("$.msg").value("password must be at most 72 bytes."));
     }
 
     @Test

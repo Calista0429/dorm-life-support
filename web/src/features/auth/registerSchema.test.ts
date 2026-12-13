@@ -18,7 +18,7 @@ describe('registerSchema password', () => {
   })
   it('rejects more than 72 UTF-8 bytes even when under 64 characters', () => {
     const cjk = '密'.repeat(25) // 75 bytes
-    expect(messages({ ...valid, password: cjk, confirm: cjk })).toContain('Password is too long')
+    expect(messages({ ...valid, password: cjk, confirm: cjk })).toContain('Use at most 72 bytes; try a shorter password')
   })
   it('accepts exactly 72 bytes', () => {
     const cjk = '密'.repeat(24)

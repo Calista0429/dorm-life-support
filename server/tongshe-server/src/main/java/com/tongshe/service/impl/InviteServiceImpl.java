@@ -146,7 +146,7 @@ public class InviteServiceImpl implements InviteService {
             throw validation("password must be 8-64 characters.");
         }
         if (PasswordPolicy.tooManyBytes(password)) {
-            throw validation("Password is too long");
+            throw validation("password must be at most 72 bytes.");
         }
         if (userMapper.findByAccount(account) != null) {
             throw new AppException(ErrorCode.ACCOUNT_TAKEN);
