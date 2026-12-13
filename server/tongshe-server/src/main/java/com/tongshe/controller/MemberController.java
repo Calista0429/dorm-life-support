@@ -3,6 +3,7 @@ package com.tongshe.controller;
 import com.tongshe.common.result.Result;
 import com.tongshe.pojo.vo.BlockerVO;
 import com.tongshe.pojo.vo.RoomVO;
+import com.tongshe.pojo.vo.TemporaryPasswordVO;
 import com.tongshe.service.MemberService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,5 +42,10 @@ public class MemberController {
     @PostMapping("/members/{userId}/make-admin")
     public Result<RoomVO> makeAdmin(@PathVariable long roomId, @PathVariable long userId) {
         return Result.success(memberService.makeAdmin(userId));
+    }
+
+    @PostMapping("/members/{userId}/reset-password")
+    public Result<TemporaryPasswordVO> resetPassword(@PathVariable long roomId, @PathVariable long userId) {
+        return Result.success(memberService.resetPassword(userId));
     }
 }

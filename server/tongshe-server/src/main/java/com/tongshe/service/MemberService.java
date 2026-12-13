@@ -2,6 +2,7 @@ package com.tongshe.service;
 
 import com.tongshe.pojo.vo.BlockerVO;
 import com.tongshe.pojo.vo.RoomVO;
+import com.tongshe.pojo.vo.TemporaryPasswordVO;
 
 import java.util.List;
 
@@ -19,4 +20,7 @@ public interface MemberService {
 
     /** The ADMIN hands the role over to another member and becomes a MEMBER. */
     RoomVO makeAdmin(long userId);
+
+    /** The ADMIN sets a one-time password for a member, who must change it at the next sign-in. */
+    TemporaryPasswordVO resetPassword(long userId);
 }
