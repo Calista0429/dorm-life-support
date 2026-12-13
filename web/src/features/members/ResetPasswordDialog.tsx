@@ -1,60 +1,61 @@
-import { useEffect, useRef, useState } from "react";
-import { useMemberActions } from "../../api/hooks/useMemberActions";
-import type { MemberVO } from "../../api/types";
-import { Button } from "../../components/ui/Button";
-import { Dialog } from "../../components/ui/Dialog";
-import { useToast } from "../../components/ui/Toast";
+import { useEffect, useRef, useState } from 'react'
+import { useMemberActions } from '../../api/hooks/useMemberActions'
+import type { MemberVO } from '../../api/types'
+import { Button } from '../../components/ui/Button'
+import { Dialog } from '../../components/ui/Dialog'
+import { useToast } from '../../components/ui/Toast'
 
 /**
- * Two steps: confirm, then show the temporary password once. The password lives only in this component's state
- * (taken from the mutation result), so closing the dialog, which unmounts it, drops it.
+ * Two steps: confirm, then show the temporary password once. The password reaches this component through
+ * `onPassword` and lives only in its state (it must never be returned from the mutation, which TanStack keeps cached),
+ * so closing the dialog, which unmounts it, drops it. It cannot be closed while the request runs.
  */
 export function ResetPasswordDialog({
   roomId,
   member,
   onClose,
 }: {
-  roomId: number;
-  member: MemberVO;
-  onClose: () => void;
+  roomId: number
+  member: MemberVO
+  onClose: () => void
 }) {
-  const toast = useToast();
-  const { resetPassword } = useMemberActions(roomId);
-  const [password, setPassword] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const toast = useToast()
+  const { resetPassword } = useMemberActions(roomId)
+  const [password, setPassword] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
 
   function reset() {
     resetPassword.mutate(
       { userId: member.userId, onPassword: setPassword },
       {
-        onError: (e) => toast({ title: e.message, tone: "error" }),
+        onError: (e) => toast({ title: e.message, tone: 'error' }),
       },
-    );
+    )
   }
 
   async function copy() {
-    if (!password) return;
+    if (!password) return
     try {
-      await navigator.clipboard.writeText(password);
+      await navigator.clipboard.writeText(password)
     } catch {
       toast({
         title: "Couldn't copy. Select the password and copy it manually.",
-        tone: "error",
-      });
-      return;
+        tone: 'error',
+      })
+      return
     }
-    setCopied(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(false), 2000);
+    setCopied(true)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setCopied(false), 2000)
   }
 
   if (password === null) {
     return (
       <Dialog
         open
-        onOpenChange={(open) => !open && onClose()}
+        onOpenChange={(open) => !open && !resetPassword.isPending && onClose()}
         title={`Reset ${member.name}'s password?`}
         description="They'll be signed out everywhere and must choose a new password after signing in with a temporary one."
         footer={
@@ -72,7 +73,7 @@ export function ResetPasswordDialog({
           </>
         }
       />
-    );
+    )
   }
   return (
     <Dialog
@@ -87,9 +88,9 @@ export function ResetPasswordDialog({
           {password}
         </code>
         <Button variant="secondary" onClick={() => void copy()}>
-          {copied ? "Copied" : "Copy"}
+          {copied ? 'Copied' : 'Copy'}
         </Button>
       </div>
     </Dialog>
-  );
+  )
 }

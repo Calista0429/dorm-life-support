@@ -68,7 +68,8 @@ export function BlockersDialog({
 
   const list: BlockerVO[] = blockers.data ?? []
   const loading = blockers.isPending || (unsettled && blockers.isFetching && list.length === 0)
-  const closeDialog = (open: boolean) => !open && onClose()
+  // Closing mid-request would hide the outcome (and skip the navigation after leaving).
+  const closeDialog = (open: boolean) => !open && !action.isPending && onClose()
 
   if (blockers.isError) {
     return (

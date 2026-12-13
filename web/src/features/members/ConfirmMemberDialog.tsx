@@ -20,7 +20,7 @@ export function ConfirmMemberDialog({
   return (
     <Dialog
       open
-      onOpenChange={(open) => !open && onClose()}
+      onOpenChange={(open) => !open && !pending && onClose()}
       title={title}
       description={description}
       footer={

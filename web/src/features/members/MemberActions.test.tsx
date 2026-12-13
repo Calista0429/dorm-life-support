@@ -253,6 +253,79 @@ describe('member actions', () => {
     })
   })
 
+  describe('while a request is running the dialog cannot be dismissed', () => {
+    function held() {
+      let release: () => void = () => {}
+      const gate = new Promise<void>((r) => (release = r))
+      return { gate, release: () => release() }
+    }
+
+    it('resetPassword_escapeWhilePending_staysOpenThenShowsPassword', async () => {
+      const user = userEvent.setup()
+      const { gate, release } = held()
+      server.use(
+        http.post('*/api/rooms/1/members/2/reset-password', async () => {
+          await gate
+          return ok({ temporaryPassword: 'Ab3dEf7hJk' })
+        }),
+      )
+      renderPage()
+      await user.click(await screen.findByRole('button', { name: 'Actions for Zhou Yu' }))
+      await user.click(screen.getByRole('button', { name: 'Reset password' }))
+      const confirm = await screen.findByRole('dialog', { name: "Reset Zhou Yu's password?" })
+      await user.click(within(confirm).getByRole('button', { name: 'Reset password' }))
+      await user.keyboard('{Escape}')
+      await user.click(within(confirm).getByRole('button', { name: 'Close' }))
+      expect(screen.getByRole('dialog', { name: "Reset Zhou Yu's password?" })).toBeInTheDocument()
+      release()
+      const result = await screen.findByRole('dialog', { name: 'Temporary password for Zhou Yu' })
+      expect(within(result).getByText('Ab3dEf7hJk')).toBeInTheDocument()
+    })
+
+    it('leave_escapeWhilePending_staysOpenThenNavigates', async () => {
+      const user = userEvent.setup()
+      const { gate, release } = held()
+      asMember()
+      blockers(1, [])
+      server.use(
+        http.post('*/api/rooms/1/leave', async () => {
+          await gate
+          return ok(null)
+        }),
+        http.get('*/api/me', () => ok({ ...memberMe, rooms: [] })),
+      )
+      renderPage()
+      await user.click(await screen.findByRole('button', { name: 'Leave room' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Leave Room 602?' })
+      await user.click(await within(dialog).findByRole('button', { name: 'Leave room' }))
+      await user.keyboard('{Escape}')
+      await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+      expect(screen.getByRole('dialog', { name: 'Leave Room 602?' })).toBeInTheDocument()
+      release()
+      await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/join'))
+    })
+
+    it('makeAdmin_escapeWhilePending_staysOpen', async () => {
+      const user = userEvent.setup()
+      const { gate, release } = held()
+      server.use(
+        http.post('*/api/rooms/1/members/2/make-admin', async () => {
+          await gate
+          return ok(roomAsMember)
+        }),
+      )
+      renderPage()
+      await user.click(await screen.findByRole('button', { name: 'Actions for Zhou Yu' }))
+      await user.click(screen.getByRole('button', { name: 'Make admin' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Make Zhou Yu the room admin?' })
+      await user.click(within(dialog).getByRole('button', { name: 'Make admin' }))
+      await user.keyboard('{Escape}')
+      expect(screen.getByRole('dialog', { name: 'Make Zhou Yu the room admin?' })).toBeInTheDocument()
+      release()
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    })
+  })
+
   it('roomAccess_noTechnicianCopy', async () => {
     renderPage()
     await screen.findByRole('heading', { name: 'Room access' })
