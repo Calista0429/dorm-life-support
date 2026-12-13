@@ -232,6 +232,51 @@ export interface RepairRefVO {
   title: string
   status: RepairStatus
 }
+export interface RepairCardVO {
+  id: number
+  code: string
+  title: string
+  location: string
+  status: RepairStatus
+  reporterName: string
+  assigneeName: string | null
+  createdAt: Instant
+  updatedAt: Instant
+  closedAt: Instant | null
+  hasLinkedCost: boolean
+}
+export interface RepairLatestNoteVO {
+  repairId: number
+  repairTitle: string
+  actorName: string
+  note: string
+  createdAt: Instant
+}
+export interface RepairBoardVO {
+  open: RepairCardVO[]
+  done: RepairCardVO[]
+  latestNote: RepairLatestNoteVO | null
+}
+export interface RepairUpdateVO {
+  id: number
+  actorName: string
+  fromStatus: RepairStatus | null
+  toStatus: RepairStatus | null
+  note: string | null
+  createdAt: Instant
+}
+export interface RepairCreateDTO {
+  title: string
+  location: string
+  description: string
+  photoAttachmentIds: number[]
+}
+/** Only the fields the report form needs; the full detail shape arrives with the detail page. */
+export interface RepairDetailVO {
+  id: number
+  code: string
+  title: string
+}
 export interface ItemDTO {
   name: string
   quantity?: string

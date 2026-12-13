@@ -5,6 +5,9 @@ import { createQueryClient } from './api/queryClient'
 import { AuthProvider } from './auth/AuthProvider'
 import { RequireAuth } from './auth/RequireAuth'
 import { RootRedirect } from './auth/RootRedirect'
+import { ClosedRepairsPage } from './features/repairs/ClosedRepairsPage'
+import { RepairBoardPage } from './features/repairs/RepairBoardPage'
+import { RepairNewPage } from './features/repairs/RepairNewPage'
 import { PurchasesPage } from './features/purchases/PurchasesPage'
 import { AppShell } from './components/layout/AppShell'
 import { RoomPageNotFound } from './components/states/RoomPageNotFound'
@@ -57,6 +60,10 @@ export default function App() {
                   <Route path="attachments/:attachmentId" element={<ReceiptPage />} />
                   <Route path="expenses/:id" element={<ExpenseDetailPage />} />
                   <Route path="purchases" element={<PurchasesPage />} />
+                  <Route path="repairs" element={<RepairBoardPage />} />
+                  {/* `new` and `closed` stay above `repairs/:id` (Task 10) so they are never read as an id. */}
+                  <Route path="repairs/new" element={<RepairNewPage />} />
+                  <Route path="repairs/closed" element={<ClosedRepairsPage />} />
                   <Route path="members" element={<MembersPage />} />
                   <Route path="*" element={<RoomPageNotFound />} />
                 </Route>

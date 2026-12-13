@@ -3,18 +3,25 @@ import { apiFetch } from '../client'
 import type { AttachmentVO } from '../types'
 
 export const MAX_RECEIPT_BYTES = 10_485_760
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'application/pdf']
-const ALLOWED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'pdf']
+const IMAGE_TYPES = ['image/jpeg', 'image/png']
+const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png']
 
 export type ReceiptProblem = 'TYPE' | 'SIZE'
+type FileInfo = Pick<File, 'name' | 'type' | 'size'>
 
-/** Client-side pre-check; the server enforces the same limits. Type matches by MIME type or extension. */
-export function checkReceipt(file: Pick<File, 'name' | 'type' | 'size'>): ReceiptProblem | null {
+/** Type matches by MIME type or extension. */
+function checkFile(file: FileInfo, types: string[], extensions: string[]): ReceiptProblem | null {
   const ext = file.name.includes('.') ? file.name.split('.').pop()!.toLowerCase() : ''
-  if (!ALLOWED_TYPES.includes(file.type) && !ALLOWED_EXTENSIONS.includes(ext)) return 'TYPE'
+  if (!types.includes(file.type) && !extensions.includes(ext)) return 'TYPE'
   if (file.size > MAX_RECEIPT_BYTES) return 'SIZE'
   return null
 }
+
+/** Client-side pre-check; the server enforces the same limits. */
+export const checkReceipt = (file: FileInfo) => checkFile(file, [...IMAGE_TYPES, 'application/pdf'], [...IMAGE_EXTENSIONS, 'pdf'])
+
+/** Repair photos: JPG or PNG only, same size limit. */
+export const checkPhoto = (file: FileInfo) => checkFile(file, IMAGE_TYPES, IMAGE_EXTENSIONS)
 
 /** "1.2 MB", "340 KB". */
 export function formatSize(bytes: number): string {

@@ -18,6 +18,11 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: 'Shared purchases' })).toHaveAttribute('href', '/rooms/1/purchases')
   })
 
+  it('Repairs is a link', () => {
+    renderApp(<Sidebar roomId={1} room={room} />)
+    expect(screen.getByRole('link', { name: 'Repairs' })).toHaveAttribute('href', '/rooms/1/repairs')
+  })
+
   it('Notifications tooltip says Coming in phase 3', async () => {
     renderApp(<Sidebar roomId={1} room={room} />)
     await userEvent.hover(screen.getByText('Notifications'))
@@ -26,7 +31,7 @@ describe('Sidebar', () => {
 
   it('renders not-yet-built items as focusable, disabled links without an href', () => {
     renderApp(<Sidebar roomId={1} room={room} />)
-    for (const name of ['Repairs', 'Monthly reports']) {
+    for (const name of ['Monthly reports', 'Notifications']) {
       const item = screen.getByRole('link', { name })
       expect(item).toHaveAttribute('aria-disabled', 'true')
       expect(item).not.toHaveAttribute('href')
@@ -37,23 +42,17 @@ describe('Sidebar', () => {
   it('does nothing when a disabled item is activated', async () => {
     renderApp(<Sidebar roomId={1} room={room} />)
     const user = userEvent.setup()
-    const repairs = screen.getByRole('link', { name: 'Repairs' })
-    await user.click(repairs)
+    const reports = screen.getByRole('link', { name: 'Monthly reports' })
+    await user.click(reports)
     await user.keyboard('{Enter}')
-    expect(repairs).not.toHaveAttribute('aria-current')
+    expect(reports).not.toHaveAttribute('aria-current')
     expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page') // route unchanged
   })
 
   it('opens the tooltip when a disabled item receives keyboard focus', async () => {
     renderApp(<Sidebar roomId={1} room={room} />)
-    screen.getByRole('link', { name: 'Repairs' }).focus()
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Coming in phase 2')
-  })
-
-  it('explains the disabled items in a tooltip', async () => {
-    renderApp(<Sidebar roomId={1} room={room} />)
-    await userEvent.hover(screen.getByText('Repairs'))
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Coming in phase 2')
+    screen.getByRole('link', { name: 'Monthly reports' }).focus()
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Coming in phase 3')
   })
 
   it('says phase 3 for Monthly reports', async () => {
