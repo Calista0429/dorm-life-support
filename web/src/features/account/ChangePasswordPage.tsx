@@ -29,7 +29,7 @@ export function ChangePasswordPage() {
   const onSubmit = handleSubmit(async ({ newPassword }) => {
     setFormError(null)
     try {
-      const res = await change.mutateAsync({ newPassword })
+      const res = await change({ newPassword })
       await loginWithToken(res.token)
       navigate('/', { replace: true })
     } catch (e) {

@@ -32,7 +32,7 @@ export function AccountPage() {
   const onSubmit = handleSubmit(async ({ currentPassword, newPassword }) => {
     setFormError(null)
     try {
-      const res = await change.mutateAsync({ currentPassword, newPassword })
+      const res = await change({ currentPassword, newPassword })
       await loginWithToken(res.token)
       reset()
       toast({ title: 'Password changed. Other devices were signed out.' })

@@ -40,9 +40,13 @@ export function renderApp(
 }
 
 /** Renders the real providers (auth, toast, query) with the auth routes and a room probe, starting at `route`. */
-export function renderAuthRoutes(route: string, { login, join, root }: { login: ReactElement; join: ReactElement; root: ReactElement }) {
+export function renderAuthRoutes(
+  route: string,
+  { login, join, root }: { login: ReactElement; join: ReactElement; root: ReactElement },
+  queryClient = createQueryClient(),
+) {
   return render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[route]}>
         <ToastProvider>
           <AuthProvider>

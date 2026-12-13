@@ -13,10 +13,10 @@ import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { AccountPage } from './AccountPage'
 
-function setup() {
+function setup(queryClient = createQueryClient()) {
   token.set('old-token')
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <MemoryRouter>
         <ToastProvider>
           <AuthProvider>
@@ -58,5 +58,23 @@ describe('AccountPage', () => {
     expect(await screen.findByText('Password changed. Other devices were signed out.')).toBeInTheDocument()
     await waitFor(() => expect(token.get()).toBe('fresh-token'))
     expect(screen.getByLabelText('Current password')).toHaveValue('')
+  })
+
+  it('keepsNoPasswordInTheMutationCache', async () => {
+    const queryClient = createQueryClient()
+    server.use(http.put('*/api/me/password', () => ok({ token: 'fresh-token', user: { id: 1, name: 'Lin Xiao', account: 'linxiao', mustChangePassword: false } })))
+    const user = setup(queryClient)
+    await fill(user)
+    await screen.findByText('Password changed. Other devices were signed out.')
+    await waitFor(() => expect(JSON.stringify(queryClient.getMutationCache().getAll().map((m) => m.state.variables))).not.toMatch(/old-password|brand-new-pw/))
+  })
+
+  it('keepsNoPasswordInTheMutationCacheAfterAFailure', async () => {
+    const queryClient = createQueryClient()
+    server.use(http.put('*/api/me/password', () => fail(400, 'VALIDATION', 'Current password is incorrect.')))
+    const user = setup(queryClient)
+    await fill(user)
+    await screen.findByText('Current password is incorrect.')
+    await waitFor(() => expect(JSON.stringify(queryClient.getMutationCache().getAll().map((m) => m.state.variables))).not.toMatch(/old-password|brand-new-pw/))
   })
 })

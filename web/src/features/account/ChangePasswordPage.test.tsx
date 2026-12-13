@@ -12,10 +12,10 @@ import { fail, server } from '../../test/server'
 import { ok } from '../../test/handlers'
 import { ChangePasswordPage } from './ChangePasswordPage'
 
-function setup() {
+function setup(queryClient = createQueryClient()) {
   token.set('old-token')
   server.use(http.get('*/api/me', () => ok({ id: 1, name: 'Lin Xiao', account: 'linxiao', mustChangePassword: true, rooms: [] })))
-  renderAuthRoutes('/change-password', { login: <p>LOGIN</p>, join: <p>JOIN</p>, root: <ChangePasswordPage /> })
+  renderAuthRoutes('/change-password', { login: <p>LOGIN</p>, join: <p>JOIN</p>, root: <ChangePasswordPage /> }, queryClient)
   return userEvent.setup()
 }
 
@@ -37,6 +37,15 @@ describe('ChangePasswordPage', () => {
     const user = setup()
     await fill(user, 'brand-new-pw', 'brand-new-pw')
     await waitFor(() => expect(token.get()).toBe('fresh-token'))
+  })
+
+  it('keepsNoPasswordInTheMutationCache', async () => {
+    const queryClient = createQueryClient()
+    server.use(http.put('*/api/me/password', () => ok({ token: 'fresh-token', user: { id: 1, name: 'Lin Xiao', account: 'linxiao', mustChangePassword: false } })))
+    const user = setup(queryClient)
+    await fill(user, 'brand-new-pw', 'brand-new-pw')
+    await waitFor(() => expect(token.get()).toBe('fresh-token'))
+    await waitFor(() => expect(JSON.stringify(queryClient.getMutationCache().getAll().map((m) => m.state.variables))).not.toContain('brand-new-pw'))
   })
 
   it('sameAsTemporary_showsBackendMessage', async () => {
