@@ -101,4 +101,24 @@ abstract class RepairTestBase extends IntegrationTest {
         jdbc.update("UPDATE repair_ticket SET status = ?, updated_at = ?, closed_at = ? WHERE id = ?", status,
                 Timestamp.from(updatedAt), closedAt == null ? null : Timestamp.from(closedAt), repairId);
     }
+
+    ResultActions postStatus(String token, long id, String expected, String to, String note) throws Exception {
+        String noteJson = note == null ? "null" : "\"" + note + "\"";
+        return mvc.perform(post("/api/rooms/" + room + "/repairs/" + id + "/status")
+                .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedStatus\":\"%s\",\"toStatus\":\"%s\",\"note\":%s}".formatted(expected, to, noteJson)));
+    }
+
+    /** Moves a fresh ticket to {@code status} by walking the real endpoint (reporter or admin as needed). */
+    void walkTo(long id, String... path) throws Exception {
+        String from = "SUBMITTED";
+        for (String to : path) {
+            postStatus(linToken, id, from, to, null).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+            from = to;
+        }
+    }
+
+    int updateCount(long repairId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM repair_update WHERE repair_id = ?", Integer.class, repairId);
+    }
 }

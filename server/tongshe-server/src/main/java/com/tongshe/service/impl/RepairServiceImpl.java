@@ -12,7 +12,9 @@ import com.tongshe.mapper.RepairTicketMapper;
 import com.tongshe.mapper.RepairUpdateMapper;
 import com.tongshe.mapper.RoomMapper;
 import com.tongshe.mapper.UserMapper;
+import com.tongshe.pojo.dto.RepairAssigneeDTO;
 import com.tongshe.pojo.dto.RepairCreateDTO;
+import com.tongshe.pojo.dto.RepairStatusDTO;
 import com.tongshe.pojo.entity.Attachment;
 import com.tongshe.pojo.entity.Expense;
 import com.tongshe.pojo.entity.ExpenseShare;
@@ -52,6 +54,8 @@ public class RepairServiceImpl implements RepairService {
     static final int MAX_TITLE = 40;
     static final int MAX_LOCATION = 40;
     static final int MAX_DESCRIPTION = 500;
+    static final int MAX_NOTE = 200;
+    static final int MAX_ASSIGNEE = 20;
     private static final int BOARD_DONE = 20;
     private static final Set<String> PHOTO_TYPES = Set.of("image/jpeg", "image/png");
 
@@ -132,6 +136,117 @@ public class RepairServiceImpl implements RepairService {
         updateMapper.insert(RepairUpdate.builder().roomId(roomId).repairId(ticket.getId()).actorId(CurrentUser.id())
                 .fromStatus(null).toStatus(RepairStatus.SUBMITTED).createdAt(now).build());
         return detail(ticket.getId());
+    }
+
+    @Override
+    @Transactional
+    public RepairDetailVO changeStatus(long id, RepairStatusDTO dto) {
+        long roomId = RoomContext.roomId();
+        if (dto == null || dto.expectedStatus() == null || dto.toStatus() == null) {
+            throw new AppException(ErrorCode.VALIDATION, "Request is malformed");
+        }
+        // Ruling 4: every check runs on the locked row, so withdraw and cost linking serialize on the ticket.
+        RepairTicket ticket = lockTicket(id, roomId);
+        RepairStatus expected = dto.expectedStatus();
+        RepairStatus to = dto.toStatus();
+        if (!RepairRules.isEdge(expected, to)) {
+            throw new AppException(ErrorCode.INVALID_STATE);
+        }
+        if (RepairRules.needsReviewer(expected, to) && !isReviewer(ticket)) {
+            throw new AppException(ErrorCode.FORBIDDEN_ACTION);
+        }
+        String note = RepairRules.needsReason(expected, to) ? text(dto.note(), MAX_NOTE, "Reason") : optionalNote(dto.note());
+        if (ticket.getStatus() != expected) {
+            throw new AppException(ErrorCode.REPAIR_UPDATED);
+        }
+        if (to == RepairStatus.CANCELLED && !expenseMapper.findActiveByRepair(roomId, id).isEmpty()) {
+            throw new AppException(ErrorCode.INVALID_STATE, "Void the linked repair costs first.");
+        }
+        Instant now = clock.instant();
+        Instant closedAt = to == RepairStatus.DONE || to == RepairStatus.CANCELLED ? now : null;
+        if (ticketMapper.transition(id, roomId, expected, to, now, closedAt) == 0) {
+            throw new AppException(ErrorCode.REPAIR_UPDATED);
+        }
+        updateMapper.insert(RepairUpdate.builder().roomId(roomId).repairId(id).actorId(CurrentUser.id())
+                .fromStatus(expected).toStatus(to).note(note).createdAt(now).build());
+        return detail(id);
+    }
+
+    @Override
+    @Transactional
+    public RepairDetailVO addNote(long id, String note) {
+        long roomId = RoomContext.roomId();
+        String text = text(note, MAX_NOTE, "Note");
+        requireOpen(lockTicket(id, roomId));
+        Instant now = clock.instant();
+        updateMapper.insert(RepairUpdate.builder().roomId(roomId).repairId(id).actorId(CurrentUser.id())
+                .note(text).createdAt(now).build());
+        ticketMapper.touch(id, roomId, now);
+        return detail(id);
+    }
+
+    @Override
+    @Transactional
+    public RepairDetailVO setAssignee(long id, RepairAssigneeDTO dto) {
+        long roomId = RoomContext.roomId();
+        if (dto == null) {
+            throw new AppException(ErrorCode.VALIDATION, "Request is malformed");
+        }
+        String name = optional(dto.name(), MAX_ASSIGNEE, "Name");
+        String phone = optional(dto.phone(), MAX_ASSIGNEE, "Phone");
+        requireOpen(lockTicket(id, roomId));
+        ticketMapper.updateAssignee(id, roomId, name, phone, clock.instant());
+        return detail(id);
+    }
+
+    @Override
+    @Transactional
+    public RepairDetailVO addPhoto(long id, Long attachmentId) {
+        long roomId = RoomContext.roomId();
+        if (attachmentId == null) {
+            throw new AppException(ErrorCode.VALIDATION, "attachmentId is required");
+        }
+        // Q9: the count is read after the ticket row is locked, so two adds cannot both take the last slot.
+        requireOpen(lockTicket(id, roomId));
+        if (photoMapper.countByRepair(id) >= RepairRules.MAX_PHOTOS) {
+            throw new AppException(ErrorCode.VALIDATION, "A ticket can have at most " + RepairRules.MAX_PHOTOS + " photos");
+        }
+        requirePhoto(attachmentId, roomId);
+        if (photoMapper.findAttachmentsByRepair(id).stream().anyMatch(a -> a.getId().equals(attachmentId))) {
+            throw new AppException(ErrorCode.VALIDATION, "Photos must be distinct");
+        }
+        Instant now = clock.instant();
+        photoMapper.insert(RepairPhoto.builder().repairId(id).attachmentId(attachmentId).createdAt(now).build());
+        ticketMapper.touch(id, roomId, now);
+        return detail(id);
+    }
+
+    private RepairTicket lockTicket(long id, long roomId) {
+        RepairTicket ticket = ticketMapper.lockInRoom(id, roomId);
+        if (ticket == null) {
+            throw new AppException(ErrorCode.NOT_FOUND);
+        }
+        return ticket;
+    }
+
+    /** Q8: a closed ticket is read-only. */
+    private static void requireOpen(RepairTicket ticket) {
+        if (!RepairRules.isOpen(ticket.getStatus())) {
+            throw new AppException(ErrorCode.INVALID_STATE);
+        }
+    }
+
+    /** Trimmed; empty or null becomes null; longer than max is rejected. */
+    private static String optional(String value, int max, String label) {
+        String s = value == null ? "" : value.strip();
+        if (s.length() > max) {
+            throw new AppException(ErrorCode.VALIDATION, label + " must be at most " + max + " characters");
+        }
+        return s.isEmpty() ? null : s;
+    }
+
+    private static String optionalNote(String value) {
+        return optional(value, MAX_NOTE, "Note");
     }
 
     @Override

@@ -23,6 +23,15 @@
         WHERE id = #{id} AND room_id = #{roomId} AND status = #{expected}
     </update>
 
+    <update id="touch">
+        UPDATE repair_ticket SET updated_at = #{updatedAt} WHERE id = #{id} AND room_id = #{roomId}
+    </update>
+
+    <update id="updateAssignee">
+        UPDATE repair_ticket SET assignee_name = #{name}, assignee_phone = #{phone}, updated_at = #{updatedAt}
+        WHERE id = #{id} AND room_id = #{roomId}
+    </update>
+
     <select id="maxSequence" resultType="int">
         SELECT COALESCE(MAX(CAST(SUBSTRING(code, CHAR_LENGTH(#{prefix}) + 1) AS UNSIGNED)), 0)
         FROM repair_ticket WHERE room_id = #{roomId} AND code LIKE CONCAT(#{prefix}, '%')

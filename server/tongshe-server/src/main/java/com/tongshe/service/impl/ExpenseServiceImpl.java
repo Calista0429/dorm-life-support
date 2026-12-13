@@ -168,12 +168,12 @@ public class ExpenseServiceImpl implements ExpenseService {
         }
     }
 
-    /** Q12: a linked ticket must be in this room and not withdrawn (DONE is fine). */
+    /** Q12: a linked ticket must be in this room and not withdrawn (DONE is fine). Locks the ticket so a withdraw (Q6) serializes with this link. */
     private void requireLinkableRepair(long roomId, Long repairId) {
         if (repairId == null) {
             return;
         }
-        RepairTicket ticket = repairMapper.findInRoom(repairId, roomId);
+        RepairTicket ticket = repairMapper.lockInRoom(repairId, roomId);
         if (ticket == null) {
             throw new AppException(ErrorCode.VALIDATION, "This repair can't be linked");
         }

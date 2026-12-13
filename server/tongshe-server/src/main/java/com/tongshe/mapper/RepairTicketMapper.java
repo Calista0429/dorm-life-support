@@ -22,6 +22,13 @@ public interface RepairTicketMapper {
                    @Param("to") RepairStatus to, @Param("updatedAt") Instant updatedAt,
                    @Param("closedAt") Instant closedAt);
 
+    /** Bumps updated_at for a write that changes nothing else on the ticket (a note or a photo). */
+    int touch(@Param("id") long id, @Param("roomId") long roomId, @Param("updatedAt") Instant updatedAt);
+
+    /** Replaces the assignee (both null clears it) and bumps updated_at. */
+    int updateAssignee(@Param("id") long id, @Param("roomId") long roomId, @Param("name") String name,
+                       @Param("phone") String phone, @Param("updatedAt") Instant updatedAt);
+
     /** Highest sequence among the room's codes starting with {@code prefix}; a locking read, like the expense one. */
     int maxSequence(@Param("roomId") long roomId, @Param("prefix") String prefix);
 
