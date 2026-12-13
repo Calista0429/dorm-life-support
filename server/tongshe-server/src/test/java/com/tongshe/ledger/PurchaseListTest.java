@@ -91,6 +91,22 @@ class PurchaseListTest extends IntegrationTest {
     }
 
     @Test
+    void list_otherRoomsPurchaseNeverAppears() throws Exception {
+        long mine = purchase("Mine", "2026-12-10", "10.00", List.of(item("Soap", null, "10.00")));
+        long roomA = room;
+        room = fx.room(); // a second room; Lin is its admin too, which is fine: the list is scoped by the path room
+        fx.member(room, lin, Role.ADMIN);
+        long theirs = purchase("Theirs", "2026-12-10", "20.00", List.of(item("Tissue", null, "20.00")), lin);
+        room = roomA;
+
+        list(zhou, "").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records.length()").value(1))
+                .andExpect(jsonPath("$.data.records[0].expenseId").value(mine))
+                .andExpect(jsonPath("$.data.records[?(@.expenseId == " + theirs + ")]").isEmpty());
+    }
+
+    @Test
     void list_onlyActiveExpensesWithItems() throws Exception {
         long withItems = purchase("Bought", "2026-12-10", "10.00", List.of(item("Soap", null, "10.00")));
         purchase("Plain", "2026-12-10", "10.00", null);

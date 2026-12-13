@@ -1,6 +1,9 @@
 package com.tongshe.repair;
 
+import com.tongshe.pojo.enums.Role;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -139,5 +142,51 @@ class RepairNotesPhotosTest extends RepairTestBase {
 
     private Instant updatedAt(long id) {
         return jdbc.queryForObject("SELECT updated_at FROM repair_ticket WHERE id = ?", Timestamp.class, id).toInstant();
+    }
+
+    /** Another room's ticket addressed through this room's path: every mutation is a 404 and changes nothing. */
+    @ParameterizedTest
+    @ValueSource(strings = {"status", "notes", "assignee", "photos"})
+    void mutations_onAnotherRoomsTicket_notFoundAndUnchanged(String endpoint) throws Exception {
+        long roomB = fx.room();
+        long bob = fx.user("Bob", "bob");
+        fx.member(roomB, bob, Role.MEMBER);
+        String bobToken = fx.tokenFor(bob);
+        String created = createRepair(roomB, bobToken, UUID.randomUUID().toString(), repairBody())
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        long theirs = ((Number) com.jayway.jsonpath.JsonPath.read(created, "$.data.id")).longValue();
+        long photoInA = upload(room, zhouToken, "a.png", "image/png", PNG);
+        int updatesBefore = updateCount(theirs);
+
+        ResultActions result = switch (endpoint) {
+            case "status" -> postStatus(zhouToken, theirs, "SUBMITTED", "ACCEPTED", null);
+            case "notes" -> note(zhouToken, theirs, UUID.randomUUID().toString(), "Hello");
+            case "assignee" -> assignee(zhouToken, theirs, "{\"name\":\"Master Wang\",\"phone\":null}");
+            default -> photo(zhouToken, theirs, photoInA);
+        };
+        result.andExpect(status().isNotFound()).andExpect(jsonPath("$.errorCode").value("NOT_FOUND"));
+
+        assertThat(updateCount(theirs)).isEqualTo(updatesBefore);
+        assertThat(jdbc.queryForObject("SELECT status FROM repair_ticket WHERE id = ?", String.class, theirs))
+                .isEqualTo("SUBMITTED");
+        assertThat(jdbc.queryForObject("SELECT assignee_name FROM repair_ticket WHERE id = ?", String.class, theirs))
+                .isNull();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM repair_photo WHERE repair_id = ?", Integer.class, theirs))
+                .isZero();
+    }
+
+    @Test
+    void addPhoto_withAnotherRoomsAttachment_notFound() throws Exception {
+        long roomB = fx.room();
+        long bob = fx.user("Bob", "bob");
+        fx.member(roomB, bob, Role.MEMBER);
+        long foreign = upload(roomB, fx.tokenFor(bob), "b.png", "image/png", PNG);
+        long id = createRepairId(zhouToken);
+        int before = jdbc.queryForObject("SELECT COUNT(*) FROM repair_photo WHERE repair_id = ?", Integer.class, id);
+
+        photo(chenToken, id, foreign).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value("NOT_FOUND"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM repair_photo WHERE repair_id = ?", Integer.class, id))
+                .isEqualTo(before);
     }
 }
