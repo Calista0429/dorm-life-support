@@ -40,4 +40,15 @@ public interface RepairTicketMapper {
 
     /** DONE and CANCELLED cards, newest closed first. Meant to be paged with PageHelper. */
     List<RepairTicket> findClosedCards(@Param("roomId") long roomId);
+
+    /**
+     * Q13 REVIEW to-dos: REVIEW tickets whose reporter is {@code userId}, or (when {@code isAdmin}) whose reporter is
+     * no longer an ACTIVE member. Newest updated first, at most {@code limit}.
+     */
+    List<RepairTicket> findReviewTasks(@Param("roomId") long roomId, @Param("userId") long userId,
+                                       @Param("isAdmin") boolean isAdmin, @Param("limit") int limit);
+
+    /** Q13 FOLLOW to-dos: the user's own SUBMITTED, ACCEPTED and IN_PROGRESS tickets, newest updated first. */
+    List<RepairTicket> findFollowTasks(@Param("roomId") long roomId, @Param("userId") long userId,
+                                       @Param("limit") int limit);
 }

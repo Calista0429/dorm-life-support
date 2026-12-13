@@ -6,10 +6,14 @@ import com.tongshe.common.exception.AppException;
 import com.tongshe.common.exception.ErrorCode;
 import com.tongshe.common.result.PageResult;
 import com.tongshe.mapper.LedgerMapper;
+import com.tongshe.mapper.RepairTicketMapper;
+import com.tongshe.mapper.RepairUpdateMapper;
 import com.tongshe.pojo.dto.ExpenseQuery;
 import com.tongshe.pojo.entity.ExpenseEvent;
 import com.tongshe.pojo.entity.ExpenseShare;
 import com.tongshe.pojo.entity.LedgerExpenseRow;
+import com.tongshe.pojo.entity.RepairUpdate;
+import com.tongshe.pojo.enums.Role;
 import com.tongshe.pojo.enums.SharePaymentStatus;
 import com.tongshe.pojo.vo.ExpenseListItemVO;
 import com.tongshe.pojo.vo.OverviewVO;
@@ -42,11 +46,18 @@ public class LedgerServiceImpl implements LedgerService {
     private static final int ACTIVITY = 10;
     private static final BigDecimal ZERO = new BigDecimal("0.00");
 
+    private static final int TASKS_PER_GROUP = 4;
+
     private final LedgerMapper mapper;
+    private final RepairTicketMapper repairTickets;
+    private final RepairUpdateMapper repairUpdates;
     private final RoomService roomService;
     private final ObjectMapper json;
 
-    public LedgerServiceImpl(LedgerMapper mapper, RoomService roomService, ObjectMapper json) {
+    public LedgerServiceImpl(LedgerMapper mapper, RepairTicketMapper repairTickets, RepairUpdateMapper repairUpdates,
+                             RoomService roomService, ObjectMapper json) {
+        this.repairTickets = repairTickets;
+        this.repairUpdates = repairUpdates;
         this.mapper = mapper;
         this.roomService = roomService;
         this.json = json;
@@ -121,10 +132,45 @@ public class LedgerServiceImpl implements LedgerService {
         try (Page<LedgerExpenseRow> started = PageHelper.startPage(1, RECENT_EXPENSES, false)) {
             recent = mapper.findExpenses(roomId, userId, "all", null, null, null, false);
         }
-        List<OverviewVO.ActivityItem> activity = mapper.findRecentEvents(roomId, ACTIVITY).stream()
-                .map(this::toActivity).toList();
         return new OverviewVO(summary(roomService.currentMonth()), mapper.findToConfirm(roomId, userId),
-                mapper.findToVerify(roomId, userId), toItems(recent, userId), activity);
+                mapper.findToVerify(roomId, userId), toItems(recent, userId), activity(roomId), repairTasks(roomId, userId));
+    }
+
+    /** Q13: REVIEW to-dos first, then FOLLOW, each group newest updated first and capped. */
+    private List<OverviewVO.RepairTask> repairTasks(long roomId, long userId) {
+        boolean admin = RoomContext.role() == Role.ADMIN;
+        List<OverviewVO.RepairTask> tasks = new ArrayList<>();
+        repairTickets.findReviewTasks(roomId, userId, admin, TASKS_PER_GROUP).forEach(t ->
+                tasks.add(new OverviewVO.RepairTask(t.getId(), t.getTitle(), t.getStatus(), "REVIEW")));
+        repairTickets.findFollowTasks(roomId, userId, TASKS_PER_GROUP).forEach(t ->
+                tasks.add(new OverviewVO.RepairTask(t.getId(), t.getTitle(), t.getStatus(), "FOLLOW")));
+        return tasks;
+    }
+
+    /** Q14: the newest expense events and repair updates, merged by time (ties keep each source's order), capped. */
+    private List<OverviewVO.ActivityItem> activity(long roomId) {
+        List<OverviewVO.ActivityItem> expense = mapper.findRecentEvents(roomId, ACTIVITY).stream()
+                .map(this::toActivity).toList();
+        List<OverviewVO.ActivityItem> repair = repairUpdates.findRecent(roomId, ACTIVITY).stream()
+                .map(this::toActivity).toList();
+        List<OverviewVO.ActivityItem> merged = new ArrayList<>(expense.size() + repair.size());
+        int i = 0;
+        int j = 0;
+        while (merged.size() < ACTIVITY && (i < expense.size() || j < repair.size())) {
+            boolean takeExpense = j >= repair.size()
+                    || (i < expense.size() && !expense.get(i).createdAt().isBefore(repair.get(j).createdAt()));
+            merged.add(takeExpense ? expense.get(i++) : repair.get(j++));
+        }
+        return merged;
+    }
+
+    private OverviewVO.ActivityItem toActivity(RepairUpdate u) {
+        Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        payload.put("fromStatus", u.getFromStatus() == null ? null : u.getFromStatus().name());
+        payload.put("toStatus", u.getToStatus() == null ? null : u.getToStatus().name());
+        payload.put("note", u.getNote());
+        return new OverviewVO.ActivityItem("REPAIR_UPDATE", u.getActorName(), null, null, u.getRepairId(),
+                u.getRepairTitle(), payload, u.getCreatedAt());
     }
 
     private List<ExpenseListItemVO> toItems(List<LedgerExpenseRow> rows, long userId) {
@@ -154,7 +200,7 @@ public class LedgerServiceImpl implements LedgerService {
         @SuppressWarnings("unchecked")
         Map<String, Object> payload = json.readValue(e.getPayload(), Map.class);
         return new OverviewVO.ActivityItem(e.getType().name(), e.getActorName(), e.getExpenseId(), e.getExpenseTitle(),
-                payload, e.getCreatedAt());
+                null, null, payload, e.getCreatedAt());
     }
 
     private Map<SharePaymentStatus, BigDecimal> sharesByStatus(long roomId, long userId, LocalDate from, LocalDate to) {

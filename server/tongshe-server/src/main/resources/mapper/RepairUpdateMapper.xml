@@ -22,4 +22,15 @@
         ORDER BY r.created_at DESC, r.id DESC
         LIMIT 1
     </select>
+
+    <select id="findRecent" resultType="com.tongshe.pojo.entity.RepairUpdate">
+        SELECT r.id, r.room_id, r.repair_id, t.title AS repair_title, r.actor_id, u.name AS actor_name,
+               r.from_status, r.to_status, r.note, r.created_at
+        FROM repair_update r
+        JOIN `user` u ON u.id = r.actor_id
+        JOIN repair_ticket t ON t.id = r.repair_id
+        WHERE r.room_id = #{roomId}
+        ORDER BY r.created_at DESC, r.id DESC
+        LIMIT #{limit}
+    </select>
 </mapper>

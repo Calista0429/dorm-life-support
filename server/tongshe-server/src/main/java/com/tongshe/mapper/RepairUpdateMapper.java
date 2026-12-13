@@ -16,4 +16,7 @@ public interface RepairUpdateMapper {
 
     /** The newest update in the room that carries a note, with the actor's name and the ticket's title; null if none. */
     RepairUpdate findLatestNote(@Param("roomId") long roomId);
+
+    /** The room's newest updates (any ticket), newest first, with actor name and ticket title. */
+    List<RepairUpdate> findRecent(@Param("roomId") long roomId, @Param("limit") int limit);
 }

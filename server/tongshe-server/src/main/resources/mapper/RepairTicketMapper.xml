@@ -65,4 +65,26 @@
         WHERE t.room_id = #{roomId} AND t.status IN ('DONE', 'CANCELLED')
         ORDER BY t.closed_at DESC, t.id DESC
     </select>
+
+    <select id="findReviewTasks" resultType="com.tongshe.pojo.entity.RepairTicket">
+        SELECT t.id, t.title, t.status, t.updated_at
+        FROM repair_ticket t
+        WHERE t.room_id = #{roomId} AND t.status = 'REVIEW'
+          AND (t.reporter_id = #{userId}
+               <if test="isAdmin">
+               OR NOT EXISTS (SELECT 1 FROM room_member m
+                              WHERE m.room_id = t.room_id AND m.user_id = t.reporter_id AND m.status = 'ACTIVE')
+               </if>)
+        ORDER BY t.updated_at DESC, t.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findFollowTasks" resultType="com.tongshe.pojo.entity.RepairTicket">
+        SELECT t.id, t.title, t.status, t.updated_at
+        FROM repair_ticket t
+        WHERE t.room_id = #{roomId} AND t.reporter_id = #{userId}
+          AND t.status IN ('SUBMITTED', 'ACCEPTED', 'IN_PROGRESS')
+        ORDER BY t.updated_at DESC, t.id DESC
+        LIMIT #{limit}
+    </select>
 </mapper>
