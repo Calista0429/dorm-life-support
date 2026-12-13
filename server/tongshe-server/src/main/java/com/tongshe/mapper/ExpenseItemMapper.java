@@ -14,4 +14,7 @@ public interface ExpenseItemMapper {
 
     /** In insertion order. */
     List<ExpenseItem> findByExpense(@Param("expenseId") long expenseId);
+
+    /** Items of several expenses at once, ordered by id. */
+    List<ExpenseItem> findByExpenses(@Param("expenseIds") List<Long> expenseIds);
 }

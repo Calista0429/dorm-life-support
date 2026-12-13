@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.tongshe.mapper.PurchaseMapper">
+
+    <select id="findPurchases" resultType="com.tongshe.pojo.entity.LedgerExpenseRow">
+        SELECT e.id, e.code, e.title, e.category, e.total_amount, e.payer_id, p.name AS payer_name, e.occurred_on, e.status
+        FROM expense e JOIN `user` p ON p.id = e.payer_id
+        WHERE e.room_id = #{roomId} AND e.status = 'ACTIVE'
+          AND EXISTS (SELECT 1 FROM expense_item i WHERE i.expense_id = e.id)
+        ORDER BY e.occurred_on DESC, e.id DESC
+    </select>
+</mapper>

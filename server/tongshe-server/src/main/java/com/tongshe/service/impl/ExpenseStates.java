@@ -31,6 +31,11 @@ public final class ExpenseStates {
         return someNonPayerSettled ? "PARTIAL" : "UNPAID";
     }
 
+    /** Shares already in SETTLED or ADVANCED, as shown on purchase cards and linked repair costs. */
+    public static int settledCount(List<ExpenseShare> shares) {
+        return (int) shares.stream().filter(ExpenseStates::isSettledOrAdvanced).count();
+    }
+
     private static boolean isSettledOrAdvanced(ExpenseShare s) {
         return s.getPaymentStatus() == SharePaymentStatus.SETTLED || s.getPaymentStatus() == SharePaymentStatus.ADVANCED;
     }

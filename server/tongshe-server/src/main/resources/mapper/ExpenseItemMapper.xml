@@ -15,4 +15,11 @@
         FROM expense_item WHERE expense_id = #{expenseId}
         ORDER BY id
     </select>
+
+    <select id="findByExpenses" resultType="com.tongshe.pojo.entity.ExpenseItem">
+        SELECT id, expense_id, name, quantity, amount
+        FROM expense_item WHERE expense_id IN
+        <foreach collection="expenseIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY id
+    </select>
 </mapper>
