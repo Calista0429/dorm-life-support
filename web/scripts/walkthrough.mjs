@@ -96,11 +96,11 @@ async function expectLinShare(page, when) {
 }
 
 /** The debtor confirms their share (if still needed) and records the payment; the payer then verifies it. */
-async function settleShare(debtorPage, payerPage, roomId, expenseId, debtorName) {
+async function settleShare(debtorPage, payerPage, roomId, expenseId, debtorName, { confirmFirst = false } = {}) {
   await debtorPage.goto(`${BASE}/rooms/${roomId}/expenses/${expenseId}`)
   await see('the Member shares table', debtorPage.getByRole('table', { name: 'Member shares' }).waitFor({ state: 'visible', timeout: TIMEOUT }))
   const confirm = debtorPage.getByRole('button', { name: /Confirm my .*share/ })
-  if ((await confirm.count()) > 0) {
+  if (confirmFirst || (await confirm.count()) > 0) {
     await confirm.click()
     await see('a Confirmed share badge', debtorPage.getByText('Confirmed', { exact: true }).first().waitFor({ state: 'visible', timeout: TIMEOUT }))
   }
@@ -430,11 +430,12 @@ try {
     const snacksText = (await snacksLink.innerText()).trim()
     check(snacksText === 'Snacks: ¥ 10.00 not paid yet', `the Snacks blocker should read "Snacks: ¥ 10.00 not paid yet", got "${snacksText}"`)
     check((await dialog.getByRole('link', { name: /^Water bill/ }).innerText()).includes('roommates still owe ¥ 30.00'), 'Zhou paid the Water bill, so it should list what roommates still owe (¥ 30.00)')
+    check((await dialog.getByRole('link').count()) === 4, `the blockers list should have 4 rows (Snacks plus Water bill, Cleaning supplies and the repair cost, all owed by Lin), got ${await dialog.getByRole('link').count()}`)
     await shot(zhouPage, '12a-leave-blocked')
     await snacksLink.click()
     await onUrl(zhouPage, new RegExp(`/rooms/${roomId}/expenses/${snacksId}$`))
     // 3. Everything Zhou is part of gets settled: Snacks (Zhou pays Lin) and the three expenses Zhou paid for (Lin pays Zhou).
-    await settleShare(zhouPage, linPage, roomId, snacksId, 'Zhou Yu')
+    await settleShare(zhouPage, linPage, roomId, snacksId, 'Zhou Yu', { confirmFirst: true })
     for (const id of [waterId, purchaseExpenseId, costId]) await settleShare(linPage, zhouPage, roomId, id, 'Lin Xiao')
     // 4. Zhou leaves and lands on /join.
     await zhouPage.goto(`${BASE}/rooms/${roomId}/members`)
@@ -492,6 +493,8 @@ try {
     await linPage.goto(`${BASE}/rooms/${roomId}/members`)
     await see('Lin seeing the member menu again', linPage.getByRole('button', { name: 'Actions for Zhou Yu' }).waitFor({ state: 'visible', timeout: TIMEOUT }))
     await shot(linPage, '12g-lin-admin-again')
+    // 10. Leave one balance open for the cross-check: Zhou pays "Fruit" 30.00, so Lin owes Zhou 15.00 (UNPAID counts as to pay, confirmed or not).
+    await addExpense(zhouPage, roomId, { title: 'Fruit', amount: '30.00' })
   })
 
   await step('cross-check', 'Overview and ledger numbers agree with the summary API', async () => {
@@ -520,10 +523,13 @@ try {
     check(plain(oToPay) === plain(summary.myToPay), `overview To pay ${oToPay} should equal summary.myToPay ${summary.myToPay}`)
     check(plain(lOutstanding) === plain(summary.outstandingToPay), `ledger My outstanding balance ${lOutstanding} should equal summary.outstandingToPay ${summary.outstandingToPay}`)
     check(plain(oTotal) === plain(summary.totalAmount) && plain(lTotal) === plain(summary.totalAmount), `month total: overview ${oTotal}, ledger ${lTotal}, summary ${summary.totalAmount}`)
+    // Lin owes only Zhou's "Fruit" share (30.00 / 2): every other expense was settled in step 11.
+    check(plain(summary.myToPay) === '15.00', `expected myToPay 15.00 (Fruit), got ${summary.myToPay}`)
+    check(plain(summary.outstandingToPay) === '15.00', `expected outstandingToPay 15.00 (Fruit), got ${summary.outstandingToPay}`)
     check(plain(oShare) === plain(summary.myShare), `overview My share ${oShare} should equal summary.myShare ${summary.myShare}`)
-    // Absolute values: Water bill 60.00 + Cleaning supplies 104.00 + repair cost 80.00 + Snacks 20.00 across two members; the voided bill does not count.
-    check(plain(summary.totalAmount) === '264.00', `expected a month total of 264.00 (voided expense excluded), got ${summary.totalAmount}`)
-    check(plain(summary.myShare) === '132.00', `expected my share 132.00, got ${summary.myShare}`)
+    // Absolute values: Water bill 60.00 + Cleaning supplies 104.00 + repair cost 80.00 + Snacks 20.00 + Fruit 30.00 across two members; the voided bill does not count.
+    check(plain(summary.totalAmount) === '294.00', `expected a month total of 294.00 (voided expense excluded), got ${summary.totalAmount}`)
+    check(plain(summary.myShare) === '147.00', `expected my share 147.00, got ${summary.myShare}`)
     console.log(`   summary API == overview == ledger: total ${oTotal}, my share ${oShare}, to pay ${oToPay}, outstanding ${lOutstanding}`)
   })
 
