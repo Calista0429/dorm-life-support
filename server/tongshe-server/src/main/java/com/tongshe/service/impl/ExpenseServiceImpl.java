@@ -251,6 +251,10 @@ public class ExpenseServiceImpl implements ExpenseService {
             throw new AppException(ErrorCode.FORBIDDEN_ACTION, "Only the person who registered this expense can edit it");
         }
 
+        if (dto.items() == null) {
+            // PUT replaces the whole item list; leaving it out would silently delete every item (empty array = none).
+            throw new AppException(ErrorCode.VALIDATION, "items is required");
+        }
         ValidInput in = validate(dto.toUpsert());
         requireDateAndAttachment(roomId, in);
         List<ExpenseShare> oldShares = shareMapper.findByVersion(expenseId, expense.getVersion());

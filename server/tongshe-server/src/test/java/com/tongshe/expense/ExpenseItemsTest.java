@@ -212,6 +212,18 @@ class ExpenseItemsTest extends IntegrationTest {
     }
 
     @Test
+    void update_itemsOmitted_rejectedAndItemsKept() throws Exception {
+        long expense = created(body("104.00", threeItems()));
+        edit(expense, body("104.00", null)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION"))
+                .andExpect(jsonPath("$.msg").value("items is required"));
+        mvc.perform(get("/api/rooms/" + room + "/expenses/" + expense)
+                        .header("Authorization", "Bearer " + fx.tokenFor(lin)))
+                .andExpect(jsonPath("$.data.items.length()").value(3))
+                .andExpect(jsonPath("$.data.version").value(1));
+    }
+
+    @Test
     void update_sameItems_noItemsInPayload() throws Exception {
         long expense = created(body("104.00", threeItems()));
         Map<String, Object> b = body("104.00", threeItems());

@@ -151,6 +151,7 @@ class RepairCostLinkTest extends IntegrationTest {
         long id = createId(repair);
         Map<String, Object> edit = body(other); // a stray repairId in a PUT body is ignored
         edit.put("version", 1);
+        edit.put("items", List.of());
         edit.put("title", "Plumber again");
         mvc.perform(put("/api/rooms/" + room + "/expenses/" + id).header("Authorization", "Bearer " + linToken)
                         .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(edit)))

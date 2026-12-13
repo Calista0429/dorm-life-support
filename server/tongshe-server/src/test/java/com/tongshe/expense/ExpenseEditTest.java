@@ -59,6 +59,7 @@ class ExpenseEditTest extends IntegrationTest {
         b.put("occurredOn", LocalDate.of(2026, 12, 10).toString());
         b.put("splitMethod", "EQUAL");
         b.put("participants", List.of(Map.of("userId", lin), Map.of("userId", zhou), Map.of("userId", chen)));
+        b.put("items", List.of()); // PUT replaces the item list, so it is required
         b.putAll(overrides);
         return b;
     }
