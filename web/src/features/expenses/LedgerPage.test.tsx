@@ -4,7 +4,7 @@ import { http } from 'msw'
 import { useLocation, useNavigate } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ExpenseListItemVO } from '../../api/types'
-import { expenseList, summary, summaryWithBacklog } from '../../test/fixtures'
+import { expenseList, room, summary, summaryWithBacklog } from '../../test/fixtures'
 import { fail, ok, queryExpenses } from '../../test/handlers'
 import { renderApp } from '../../test/render'
 import { server } from '../../test/server'
@@ -310,5 +310,20 @@ describe('LedgerPage', () => {
     fails = false
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('row', { name: /Water/ })).toBeInTheDocument()
+  })
+})
+
+describe('members who left', () => {
+  it('marks a payer who is no longer in the room with (left), and not one who is', async () => {
+    server.use(http.get('*/api/rooms/1', () => ok({ ...room, members: room.members.filter((m) => m.userId !== 2) })))
+    renderLedger()
+    expect(await screen.findByText('E-202612-001 · Zhou Yu (left)')).toBeInTheDocument()
+    expect(screen.getByText('E-202612-003 · Chen Yi')).toBeInTheDocument()
+  })
+
+  it('shows no (left) once the payer is back in the room', async () => {
+    renderLedger()
+    expect(await screen.findByText('E-202612-001 · Zhou Yu')).toBeInTheDocument()
+    expect(screen.queryByText(/\(left\)/)).not.toBeInTheDocument()
   })
 })

@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import type { Category, ExpenseListItemVO } from '../../api/types'
 import { Badge, StatusBadge, type BadgeTone } from '../../components/ui/Badge'
 import { cx } from '../../components/ui/cx'
+import { memberLabel } from '../../lib/memberLabel'
 import { formatMoney } from '../../lib/money'
 import { RowStatusBadge } from './RowStatusBadge'
 
@@ -16,7 +17,7 @@ const categories: Record<Category, [string, BadgeTone]> = {
 const cols = 'grid grid-cols-[286px_112px_142px_142px_154px_142px_122px] pl-5'
 const head = 'text-xs leading-[18px] font-medium text-muted'
 
-function Row({ roomId, e }: { roomId: number; e: ExpenseListItemVO }) {
+function Row({ roomId, e, activeIds }: { roomId: number; e: ExpenseListItemVO; activeIds?: number[] }) {
   const [categoryLabel, categoryTone] = categories[e.category]
   const voided = e.status === 'VOID'
   const amount = cx('pt-6 text-sm leading-[21px]', voided ? 'text-muted' : 'text-ink')
@@ -27,7 +28,7 @@ function Row({ roomId, e }: { roomId: number; e: ExpenseListItemVO }) {
     >
       <div role="cell" className="min-w-0 pt-3.5 pr-4">
         <p className={cx('truncate text-sm leading-[21px] font-medium', voided ? 'text-muted' : 'text-ink')}>{e.title}</p>
-        <p className="truncate text-xs leading-[18px] text-muted">{`${e.code} · ${e.payerName}`}</p>
+        <p className="truncate text-xs leading-[18px] text-muted">{`${e.code} · ${memberLabel({ id: e.payerId, name: e.payerName }, activeIds)}`}</p>
       </div>
       <div role="cell" className="pt-[22px]">
         <Badge tone={categoryTone}>{categoryLabel}</Badge>
@@ -66,10 +67,13 @@ function Row({ roomId, e }: { roomId: number; e: ExpenseListItemVO }) {
 export function LedgerTable({
   roomId,
   expenses,
+  activeIds,
   empty,
 }: {
   roomId: number
   expenses: ExpenseListItemVO[]
+  /** The room's current active member ids; undefined until the room loads. */
+  activeIds?: number[]
   empty: React.ReactNode
 }) {
   return (
@@ -93,7 +97,7 @@ export function LedgerTable({
             </div>
           </div>
         ) : (
-          expenses.map((e) => <Row key={e.id} roomId={roomId} e={e} />)
+          expenses.map((e) => <Row key={e.id} roomId={roomId} e={e} activeIds={activeIds} />)
         )}
       </div>
     </div>

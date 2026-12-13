@@ -4,6 +4,7 @@ import { StatusBadge } from '../../components/ui/Badge'
 import { cx } from '../../components/ui/cx'
 import { ReceiptLink } from '../attachments/ReceiptLink'
 import { monthDayTime } from '../../lib/dates'
+import { memberLabel } from '../../lib/memberLabel'
 import { formatMoney } from '../../lib/money'
 
 const methodLabels: Record<PaymentMethod, string> = {
@@ -21,6 +22,7 @@ export function ShareTable({
   roomId,
   expense,
   meId,
+  activeIds,
   timeZone,
   verifyingId,
   onVerify,
@@ -29,6 +31,8 @@ export function ShareTable({
   roomId: number
   expense: ExpenseDetailVO
   meId: number
+  /** The room's current active member ids; undefined until the room loads. */
+  activeIds?: number[]
   timeZone: string
   verifyingId: number | null
   onVerify: (share: ShareVO) => void
@@ -45,7 +49,7 @@ export function ShareTable({
       {expense.shares.map((s) => {
         const p = s.activePayment
         const verifiable = p !== null && expense.permissions.verifiablePaymentIds.includes(p.id)
-        const label = [s.name + (s.userId === meId ? ' (me)' : ''), s.isPayer ? 'Paid upfront' : null].filter(Boolean).join(' · ')
+        const label = [memberLabel({ id: s.userId, name: s.name }, activeIds, meId), s.isPayer ? 'Paid upfront' : null].filter(Boolean).join(' · ')
         return (
           <div key={s.shareId} role="row" className="relative min-h-[65px] pb-4 after:absolute after:inset-x-4 after:bottom-0 after:h-px after:bg-line">
             <div className={cols}>

@@ -193,7 +193,7 @@ export function LedgerPage() {
         ) : (
           <>
             <div className="mt-[26px]">
-              <LedgerTable roomId={roomId} expenses={records} empty={empty} />
+              <LedgerTable roomId={roomId} expenses={records} activeIds={room?.members.map((m) => m.userId)} empty={empty} />
             </div>
             <Pagination
               page={page}

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { expenseDetails, payeeView } from '../../test/fixtures'
+import { expenseDetails, payeeView, room } from '../../test/fixtures'
 import { ToastProvider } from '../../components/ui/Toast'
 import { fail, ok } from '../../test/handlers'
 import { renderApp } from '../../test/render'
@@ -46,6 +46,28 @@ function spy(path: string, respond?: (n: number) => Response | Promise<Response>
 }
 
 afterEach(() => vi.restoreAllMocks())
+
+describe('members who left', () => {
+  const without = (...ids: number[]) => server.use(http.get('*/api/rooms/1', () => ok({ ...room, members: room.members.filter((m) => !ids.includes(m.userId)) })))
+
+  it('shows (left) on the payer and a participant who are no longer in the room', async () => {
+    without(2, 3)
+    renderDetail(1)
+    expect(await screen.findByText(/Zhou Yu \(left\) · Paid upfront/)).toBeInTheDocument()
+    expect(screen.getByText('Chen Yi (left)')).toBeInTheDocument()
+    expect(screen.getByText(/Paid by Zhou Yu \(left\)/)).toBeInTheDocument()
+    expect(screen.getByText(/Repaid to Zhou Yu \(left\)/)).toBeInTheDocument()
+    expect(screen.getByText('Lin Xiao (me)')).toBeInTheDocument()
+    expect(screen.getByText('Xu Ning')).toBeInTheDocument()
+  })
+
+  it('shows no (left) for a member who rejoined', async () => {
+    renderDetail(1)
+    expect(await screen.findByText(/Zhou Yu · Paid upfront/)).toBeInTheDocument()
+    expect(screen.getByText('Chen Yi')).toBeInTheDocument()
+    expect(screen.queryByText(/\(left\)/)).not.toBeInTheDocument()
+  })
+})
 
 describe('pending share (Electricity #1)', () => {
   it('shows the confirm and concern actions with my amount, and no Remind', async () => {

@@ -15,6 +15,7 @@ import { Panel } from '../../components/ui/Panel'
 import { useToast } from '../../components/ui/Toast'
 import { parseId, isNotFound } from '../../lib/ids'
 import { shortDate } from '../../lib/dates'
+import { memberLabel } from '../../lib/memberLabel'
 import { formatMoney, fromCents, toCents } from '../../lib/money'
 import { DisputeDialog } from './DisputeDialog'
 import { EventTimeline } from './EventTimeline'
@@ -42,7 +43,7 @@ function Skeleton() {
 }
 
 /** "Repaid to Zhou Yu: ¥ x of ¥ y": what the other members owe the payer and how much of it is settled. */
-function repaidSummary(e: ExpenseDetailVO): string | null {
+function repaidSummary(e: ExpenseDetailVO, activeIds?: number[]): string | null {
   let owed = 0n
   let settled = 0n
   for (const s of e.shares) {
@@ -50,7 +51,7 @@ function repaidSummary(e: ExpenseDetailVO): string | null {
     owed += toCents(s.amount)
     if (s.paymentStatus === 'SETTLED') settled += toCents(s.amount)
   }
-  return owed === 0n ? null : `Repaid to ${e.payer.name}: ${formatMoney(fromCents(settled))} of ${formatMoney(fromCents(owed))}`
+  return owed === 0n ? null : `Repaid to ${memberLabel(e.payer, activeIds)}: ${formatMoney(fromCents(settled))} of ${formatMoney(fromCents(owed))}`
 }
 
 /** Expense detail (Figma 16:916, confirmed treatment 16:1048). Every action is gated by `permissions`. */
@@ -81,6 +82,7 @@ export function ExpenseDetailPage() {
   }
   if (!expense || !me) return <Skeleton />
 
+  const activeIds = room.data?.members.map((m) => m.userId)
   const timeZone = room.data?.timezone ?? 'Asia/Shanghai'
   const list = `/rooms/${roomId}/expenses`
   const mine = expense.shares.find((s) => s.userId === me.id)
@@ -160,7 +162,7 @@ export function ExpenseDetailPage() {
               )}
             </div>
             <p className="mt-[9px] text-sm leading-[21px] text-muted">
-              {`Paid by ${expense.payer.name}    ·    ${shortDate(expense.occurredOn)}    ·    ${expense.splitMethod === 'EQUAL' ? 'Split equally among' : 'Custom split among'} ${expense.participantCount}`}
+              {`Paid by ${memberLabel(expense.payer, activeIds)}    ·    ${shortDate(expense.occurredOn)}    ·    ${expense.splitMethod === 'EQUAL' ? 'Split equally among' : 'Custom split among'} ${expense.participantCount}`}
             </p>
             {expense.note && <p className="mt-1 text-[13px] leading-5 text-muted">{expense.note}</p>}
             {expense.repair && <LinkedRepair roomId={roomId} repair={expense.repair} className="mt-1" />}
@@ -169,7 +171,7 @@ export function ExpenseDetailPage() {
           <div className="mx-[23px] mt-[25px] h-px bg-line" />
           <div className="flex items-baseline justify-between px-[23px] pt-[21px]">
             <h2 className="text-[19px] leading-[29px] font-bold text-ink">Member shares</h2>
-            {repaidSummary(expense) && <p className="text-xs text-muted">{repaidSummary(expense)}</p>}
+            {repaidSummary(expense, activeIds) && <p className="text-xs text-muted">{repaidSummary(expense, activeIds)}</p>}
           </div>
           <p className="px-[23px] text-[13px] leading-5 text-muted">Confirmation approves your share. Payments are tracked separately.</p>
           <div className="mt-6">
@@ -177,6 +179,7 @@ export function ExpenseDetailPage() {
               roomId={roomId}
               expense={expense}
               meId={me.id}
+              activeIds={activeIds}
               timeZone={timeZone}
               verifyingId={actions.verify.isPending ? (actions.verify.variables ?? null) : null}
               onVerify={(s) => void inline(() => actions.verify.mutateAsync(s.activePayment!.id))}
