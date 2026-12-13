@@ -72,4 +72,11 @@ describe('Sidebar', () => {
     await userEvent.hover(screen.getByText('Monthly reports'))
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Coming in phase 3')
   })
+
+  it('nameLinksToAccount', () => {
+    renderApp(<Sidebar roomId={1} room={room} />)
+    const link = screen.getByRole('link', { name: 'Account settings' })
+    expect(link).toHaveAttribute('href', '/rooms/1/account')
+    expect(link).toHaveTextContent('Lin Xiao')
+  })
 })

@@ -22,6 +22,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('tongshe:unauthorized', onUnauthorized)
   }, [qc])
 
+  // The server gates every API except /me while a reset password is in force; refetch /me so RequireAuth redirects.
+  useEffect(() => {
+    const onRequired = () => void qc.invalidateQueries({ queryKey: keys.me })
+    window.addEventListener('tongshe:password-change-required', onRequired)
+    return () => window.removeEventListener('tongshe:password-change-required', onRequired)
+  }, [qc])
+
   const meQuery = useQuery({
     queryKey: keys.me,
     queryFn: ({ signal }) => apiFetch<MeVO>('/api/me', { signal }),

@@ -23,6 +23,8 @@ import { ExpenseDetailPage } from './features/expenses/ExpenseDetailPage'
 import { ExpenseCreatedPage } from './features/expenses/ExpenseCreatedPage'
 import { ExpenseFormPage } from './features/expenses/ExpenseFormPage'
 import { LedgerPage } from './features/expenses/LedgerPage'
+import { AccountPage } from './features/account/AccountPage'
+import { ChangePasswordPage } from './features/account/ChangePasswordPage'
 import { MembersPage } from './features/members/MembersPage'
 import { OverviewPage } from './features/overview/OverviewPage'
 
@@ -50,6 +52,7 @@ export default function App() {
                 />
               )}
               <Route element={<RequireAuth />}>
+                <Route path="/change-password" element={<ChangePasswordPage />} />
                 <Route path="/rooms/:roomId" element={<AppShell />}>
                   <Route index element={<OverviewPage />} />
                   <Route path="expenses" element={<LedgerPage />} />
@@ -69,6 +72,7 @@ export default function App() {
                   <Route path="repairs/:id/done" element={<RepairDonePage />} />
                   <Route path="repairs/:id" element={<RepairDetailPage />} />
                   <Route path="members" element={<MembersPage />} />
+                  <Route path="account" element={<AccountPage />} />
                   <Route path="*" element={<RoomPageNotFound />} />
                 </Route>
               </Route>

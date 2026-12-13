@@ -14,5 +14,6 @@ export function RequireAuth() {
   }
   if (error) return <AuthError onRetry={retry} />
   if (loading || !me) return <AuthLoading />
+  if (me.mustChangePassword && location.pathname !== '/change-password') return <Navigate to="/change-password" replace />
   return <Outlet />
 }

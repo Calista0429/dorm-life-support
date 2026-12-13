@@ -101,4 +101,17 @@ describe('apiFetch edge cases', () => {
     expect(Object.keys(init.headers as Record<string, string>).map((h) => h.toLowerCase())).not.toContain('content-type')
     spy.mockRestore()
   })
+
+  it('passwordChangeRequired_dispatchesEvent', async () => {
+    server.use(
+      http.get('*/api/anything', () =>
+        HttpResponse.json({ code: 0, msg: 'Set a new password to continue', errorCode: 'PASSWORD_CHANGE_REQUIRED', data: null }, { status: 403 }),
+      ),
+    )
+    const listener = vi.fn()
+    window.addEventListener('tongshe:password-change-required', listener)
+    await expect(apiFetch('/api/anything')).rejects.toMatchObject({ errorCode: 'PASSWORD_CHANGE_REQUIRED' })
+    window.removeEventListener('tongshe:password-change-required', listener)
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
 })

@@ -28,6 +28,7 @@ export const me: MeVO = {
   id: 1,
   name: 'Lin Xiao',
   account: 'linxiao',
+  mustChangePassword: false,
   rooms: [{ roomId: ROOM_ID, apartment: 'Qinghe Residence', building: 'Building 3', roomNo: '602', role: 'ADMIN' }],
 }
 

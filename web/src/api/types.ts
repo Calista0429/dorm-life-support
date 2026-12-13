@@ -57,6 +57,7 @@ export interface UserVO {
   id: number
   name: string
   account: string
+  mustChangePassword: boolean
 }
 export interface AuthResult {
   token: string
@@ -76,6 +77,7 @@ export interface MeVO {
   id: number
   name: string
   account: string
+  mustChangePassword: boolean
   rooms: RoomBriefVO[]
 }
 export interface InvitePreviewVO {

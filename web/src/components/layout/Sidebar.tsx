@@ -1,4 +1,4 @@
-import { NavLink, useLocation } from 'react-router'
+import { Link, NavLink, useLocation } from 'react-router'
 import bagIcon from '../../assets/icons/bag.svg'
 import bellIcon from '../../assets/icons/bell.svg'
 import billIcon from '../../assets/icons/bill.svg'
@@ -87,13 +87,19 @@ export function Sidebar({ roomId, room }: { roomId: number; room?: RoomVO }) {
           {room ? `Room ${room.roomNo} members only` : 'Members only'}
         </p>
         <div className="mt-[39px] flex items-center px-6">
-          <Avatar name={me?.name ?? '?'} tone="avatar" />
-          <div className="ml-3 min-w-0 flex-1">
-            <p className="truncate text-sm leading-[21px] font-bold text-white">{me?.name}</p>
-            <p className="text-[11px] leading-[17px] text-nav-muted">
-              {room ? (room.myRole === 'ADMIN' ? 'Room admin' : 'Member') : ' '}
-            </p>
-          </div>
+          <Link
+            to={`${base}/account`}
+            aria-label="Account settings"
+            className="flex min-w-0 flex-1 items-center rounded-input focus-visible:outline-2 focus-visible:outline-nav-muted"
+          >
+            <Avatar name={me?.name ?? '?'} tone="avatar" />
+            <div className="ml-3 min-w-0 flex-1">
+              <p className="truncate text-sm leading-[21px] font-bold text-white">{me?.name}</p>
+              <p className="text-[11px] leading-[17px] text-nav-muted">
+                {room ? (room.myRole === 'ADMIN' ? 'Room admin' : 'Member') : ' '}
+              </p>
+            </div>
+          </Link>
           <button
             type="button"
             aria-label="Sign out"

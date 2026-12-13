@@ -66,5 +66,8 @@ export async function apiFetch<T>(path: string, opts: ApiOptions = {}): Promise<
     token.clear()
     window.dispatchEvent(new Event('tongshe:unauthorized'))
   }
+  if (res.status === 403 && err.errorCode === 'PASSWORD_CHANGE_REQUIRED') {
+    window.dispatchEvent(new Event('tongshe:password-change-required'))
+  }
   throw err
 }

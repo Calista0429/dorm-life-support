@@ -147,7 +147,7 @@ const mutations = [
 
 export const handlers = [
   ...mutations,
-  http.post('*/api/auth/login', () => ok({ token: 'test-token', user: { id: me.id, name: me.name, account: me.account } })),
+  http.post('*/api/auth/login', () => ok({ token: 'test-token', user: { id: me.id, name: me.name, account: me.account, mustChangePassword: false } })),
   http.get('*/api/me', () => ok(me)),
   http.get('*/api/invites/:code', ({ params }) =>
     params.code === INVITE_CODE ? ok(invitePreview) : fail(400, 'INVITE_INVALID', 'Invite code is invalid or expired'),

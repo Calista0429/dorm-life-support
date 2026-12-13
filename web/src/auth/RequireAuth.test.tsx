@@ -23,6 +23,7 @@ function renderAt(route: string) {
             <Route path="/login" element={<p>LOGIN PAGE</p>} />
             <Route path="/join" element={<p>JOIN PAGE</p>} />
             <Route element={<RequireAuth />}>
+              <Route path="/change-password" element={<p>CHANGE PASSWORD</p>} />
               <Route path="/private" element={<p>PRIVATE</p>} />
             </Route>
             <Route path="/rooms/:roomId" element={<p>ROOM PAGE</p>} />
@@ -78,5 +79,20 @@ describe('RequireAuth', () => {
     renderAt('/private')
     expect(await screen.findByText('LOGIN PAGE')).toBeInTheDocument()
     expect(token.get()).toBeNull()
+  })
+
+  it('mustChange_redirectsToChangePassword', async () => {
+    token.set('t')
+    server.use(http.get('*/api/me', () => okMe({ ...me, mustChangePassword: true })))
+    renderAt('/private')
+    expect(await screen.findByText('CHANGE PASSWORD')).toBeInTheDocument()
+    expect(screen.queryByText('PRIVATE')).not.toBeInTheDocument()
+  })
+
+  it('mustChange_onChangePasswordPage_rendersIt', async () => {
+    token.set('t')
+    server.use(http.get('*/api/me', () => okMe({ ...me, mustChangePassword: true })))
+    renderAt('/change-password')
+    expect(await screen.findByText('CHANGE PASSWORD')).toBeInTheDocument()
   })
 })
