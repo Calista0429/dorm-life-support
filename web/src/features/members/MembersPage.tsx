@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
+import { useMemberActions } from '../../api/hooks/useMemberActions'
 import { useRoom } from '../../api/hooks/useRoom'
 import type { MemberVO, Role } from '../../api/types'
 import { useAuth } from '../../auth/authContext'
@@ -9,7 +10,15 @@ import { Avatar } from '../../components/ui/Avatar'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Panel } from '../../components/ui/Panel'
+import { Tooltip } from '../../components/ui/Tooltip'
+import { useToast } from '../../components/ui/Toast'
+import { BlockersDialog } from './BlockersDialog'
+import { ConfirmMemberDialog } from './ConfirmMemberDialog'
 import { InviteDialog } from './InviteDialog'
+import { MemberMenu, type MenuAction } from './MemberMenu'
+import { ResetPasswordDialog } from './ResetPasswordDialog'
+
+type Pending = { kind: 'leave' | 'remove' | 'makeAdmin' | 'reset'; member: MemberVO }
 
 // Copy from Figma 16:2954.
 const roles: Record<Role, { badge: string; tone: 'green' | 'gray'; description: string }> = {
@@ -31,7 +40,23 @@ function Skeleton() {
   )
 }
 
-function MemberRow({ member, isMe, warm }: { member: MemberVO; isMe: boolean; warm: boolean }) {
+function MemberRow({
+  member,
+  isMe,
+  warm,
+  myRole,
+  onlyMember,
+  onLeave,
+  onAction,
+}: {
+  member: MemberVO
+  isMe: boolean
+  warm: boolean
+  myRole: Role
+  onlyMember: boolean
+  onLeave: () => void
+  onAction: (action: MenuAction) => void
+}) {
   const role = roles[member.role]
   return (
     <li className="flex items-start gap-4 border-b border-line pt-[19px] pb-[23px]">
@@ -46,6 +71,23 @@ function MemberRow({ member, isMe, warm }: { member: MemberVO; isMe: boolean; wa
       <Badge tone={role.tone} className="mt-0.5 mr-1.5 w-36">
         {role.badge}
       </Badge>
+      {isMe ? (
+        myRole === 'ADMIN' ? (
+          <Tooltip content={onlyMember ? "You're the only member of this room." : 'Make someone else admin first.'}>
+            <span tabIndex={0} className="mt-0.5 inline-block">
+              <Button variant="secondary" disabled className="h-8 text-xs">
+                Leave room
+              </Button>
+            </span>
+          </Tooltip>
+        ) : (
+          <Button variant="secondary" className="mt-0.5 h-8 text-xs" onClick={onLeave}>
+            Leave room
+          </Button>
+        )
+      ) : (
+        myRole === 'ADMIN' && <MemberMenu name={member.name} onSelect={onAction} />
+      )}
     </li>
   )
 }
@@ -57,6 +99,10 @@ export function MembersPage() {
   const { data: room, isError, refetch } = useRoom(roomId)
   const [inviteOpen, setInviteOpen] = useState(false)
   const inviteTrigger = useRef<HTMLButtonElement>(null)
+  const [pending, setPending] = useState<Pending | null>(null)
+  const navigate = useNavigate()
+  const toast = useToast()
+  const { makeAdmin } = useMemberActions(roomId)
 
   if (isError && !room) return <StateCard preset="loadFailed" onAction={() => void refetch()} />
   if (!room) return <Skeleton />
@@ -100,7 +146,16 @@ export function MembersPage() {
           </h2>
           <ul aria-labelledby="roommates-heading" className="mt-[18px]">
             {room.members.map((m, i) => (
-              <MemberRow key={m.userId} member={m} isMe={m.userId === me?.id} warm={i === 3} />
+              <MemberRow
+                key={m.userId}
+                member={m}
+                isMe={m.userId === me?.id}
+                warm={i === 3}
+                myRole={room.myRole}
+                onlyMember={room.members.length === 1}
+                onLeave={() => setPending({ kind: 'leave', member: m })}
+                onAction={(action) => setPending({ kind: action === 'remove' ? 'remove' : action === 'reset' ? 'reset' : 'makeAdmin', member: m })}
+              />
             ))}
           </ul>
         </Panel>
@@ -108,10 +163,36 @@ export function MembersPage() {
           <h2 className="text-[19px] leading-[29px] font-bold text-ink">Room access</h2>
           <img src={roomLock} alt="" width={26} height={26} className="mt-[39px]" />
           <p className="mt-[18px] text-[22px] leading-[33px] font-bold text-ink">Only members of this room can view shared expenses.</p>
-          <p className="mt-4 text-sm leading-[21px] text-muted">Technicians see assigned tickets only,<br />not member accounts or payment receipts.</p>
           <p className="mt-11 text-[13px] leading-5 text-muted">Leaving the room ends access.<br />Past shares and confirmations are kept.</p>
         </Panel>
       </div>
+
+      {(pending?.kind === 'leave' || pending?.kind === 'remove') && (
+        <BlockersDialog
+          roomId={roomId}
+          roomNo={room.roomNo}
+          member={pending.member}
+          isSelf={pending.kind === 'leave'}
+          onClose={() => setPending(null)}
+          onLeft={(remaining) => navigate(remaining.length > 0 ? `/rooms/${remaining[0]}` : '/join')}
+        />
+      )}
+      {pending?.kind === 'makeAdmin' && (
+        <ConfirmMemberDialog
+          title={`Make ${pending.member.name} the room admin?`}
+          description="You'll become a room member. Only the admin can invite roommates, remove members and reset passwords."
+          confirmLabel="Make admin"
+          pending={makeAdmin.isPending}
+          onClose={() => setPending(null)}
+          onConfirm={() =>
+            makeAdmin.mutate(pending.member.userId, {
+              onSuccess: () => setPending(null),
+              onError: (e) => toast({ title: e.message, tone: 'error' }),
+            })
+          }
+        />
+      )}
+      {pending?.kind === 'reset' && <ResetPasswordDialog roomId={roomId} member={pending.member} onClose={() => setPending(null)} />}
 
       {room.myRole === 'ADMIN' && (
         <InviteDialog roomId={roomId} timezone={room.timezone} open={inviteOpen} onOpenChange={setInviteOpen} returnFocusTo={inviteTrigger} />

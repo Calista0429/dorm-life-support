@@ -98,6 +98,19 @@ export interface MemberVO {
   role: Role
   joinedAt: Instant
 }
+export type BlockerReason = 'UNPAID' | 'PAYMENT_PENDING' | 'OWED' | 'TO_VERIFY' | 'RECORDED'
+/** One open expense that keeps a member from leaving. */
+export interface BlockerVO {
+  expenseId: number
+  code: string
+  title: string
+  occurredOn: string
+  reason: BlockerReason
+  amount: string
+}
+export interface TemporaryPasswordVO {
+  temporaryPassword: string
+}
 export interface RoomVO {
   id: number
   apartment: string

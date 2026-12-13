@@ -12,6 +12,7 @@ export const keys = {
   repairsClosed: (roomId: number, page = 1) => ['room', roomId, 'repairs', 'closed', page] as const,
   expense: (roomId: number, id: number) => ['room', roomId, 'expense', id] as const,
   attachment: (roomId: number, id: number) => ['room', roomId, 'attachment', id] as const,
+  blockers: (roomId: number, userId: number) => ['room', roomId, 'member', userId, 'blockers'] as const,
   invite: (roomId: number) => ['room', roomId, 'invite'] as const,
   invitePreview: (code: string) => ['invite', code] as const,
 }

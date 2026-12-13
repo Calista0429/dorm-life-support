@@ -65,7 +65,6 @@ describe('MembersPage (Figma 16:2954)', () => {
     renderPage()
     expect(await screen.findByRole('heading', { name: 'Room access' })).toBeInTheDocument()
     expect(screen.getByText('Only members of this room can view shared expenses.')).toBeInTheDocument()
-    expect(screen.getByText(/Technicians see assigned tickets only,/)).toBeInTheDocument()
     expect(screen.getByText(/Leaving the room ends access\./)).toBeInTheDocument()
     expect(screen.queryByText('View access denied example')).not.toBeInTheDocument()
   })
