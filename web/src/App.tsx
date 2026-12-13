@@ -5,6 +5,7 @@ import { createQueryClient } from './api/queryClient'
 import { AuthProvider } from './auth/AuthProvider'
 import { RequireAuth } from './auth/RequireAuth'
 import { RootRedirect } from './auth/RootRedirect'
+import { PurchasesPage } from './features/purchases/PurchasesPage'
 import { AppShell } from './components/layout/AppShell'
 import { RoomPageNotFound } from './components/states/RoomPageNotFound'
 import { ToastProvider } from './components/ui/Toast'
@@ -55,6 +56,7 @@ export default function App() {
                   <Route path="expenses/:id/paid" element={<PaymentSubmittedPage />} />
                   <Route path="attachments/:attachmentId" element={<ReceiptPage />} />
                   <Route path="expenses/:id" element={<ExpenseDetailPage />} />
+                  <Route path="purchases" element={<PurchasesPage />} />
                   <Route path="members" element={<MembersPage />} />
                   <Route path="*" element={<RoomPageNotFound />} />
                 </Route>

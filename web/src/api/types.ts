@@ -159,6 +159,20 @@ export interface PermissionsVO {
   verifiablePaymentIds: number[]
 }
 
+export interface PurchaseCardVO {
+  expenseId: number
+  code: string
+  title: string
+  payerName: string
+  occurredOn: LocalDate
+  totalAmount: Money
+  itemCount: number
+  items: { name: string; quantity: string | null; amount: Money }[]
+  settledCount: number
+  participantCount: number
+  paymentState: PaymentState
+}
+
 export interface ExpenseListItemVO {
   id: number
   code: string

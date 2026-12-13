@@ -13,9 +13,20 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: 'Room & members' })).toHaveAttribute('href', '/rooms/1/members')
   })
 
-  it('renders phase 2/3 items as focusable, disabled links without an href', () => {
+  it('Shared purchases is a link', () => {
     renderApp(<Sidebar roomId={1} room={room} />)
-    for (const name of ['Shared purchases', 'Repairs', 'Monthly reports']) {
+    expect(screen.getByRole('link', { name: 'Shared purchases' })).toHaveAttribute('href', '/rooms/1/purchases')
+  })
+
+  it('Notifications tooltip says Coming in phase 3', async () => {
+    renderApp(<Sidebar roomId={1} room={room} />)
+    await userEvent.hover(screen.getByText('Notifications'))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Coming in phase 3')
+  })
+
+  it('renders not-yet-built items as focusable, disabled links without an href', () => {
+    renderApp(<Sidebar roomId={1} room={room} />)
+    for (const name of ['Repairs', 'Monthly reports']) {
       const item = screen.getByRole('link', { name })
       expect(item).toHaveAttribute('aria-disabled', 'true')
       expect(item).not.toHaveAttribute('href')

@@ -26,11 +26,11 @@ type Item =
 const items: Item[] = [
   { label: 'Overview', icon: homeIcon, to: '', end: true },
   { label: 'Expenses', icon: billIcon, to: 'expenses' },
-  { label: 'Shared purchases', icon: bagIcon, disabledHint: 'Coming in phase 2' },
+  { label: 'Shared purchases', icon: bagIcon, to: 'purchases' },
   { label: 'Repairs', icon: toolIcon, disabledHint: 'Coming in phase 2' },
   { label: 'Monthly reports', icon: chartIcon, disabledHint: 'Coming in phase 3' },
   { label: 'Room & members', icon: peopleIcon, to: 'members' },
-  { label: 'Notifications', icon: bellIcon, disabledHint: 'Coming in phase 2' },
+  { label: 'Notifications', icon: bellIcon, disabledHint: 'Coming in phase 3' },
 ]
 
 export function Sidebar({ roomId, room }: { roomId: number; room?: RoomVO }) {
