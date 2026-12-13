@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useNavigate } from 'react-router'
+import { Navigate, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { ApiError } from '../../api/client'
 import { useChangePassword } from '../../api/hooks/useChangePassword'
@@ -15,7 +15,7 @@ const schema = z.object(newPasswordShape).refine(confirmMatches, confirmMismatch
 
 /** Shown after an admin reset: the only page the server lets this user reach until a new password is saved. */
 export function ChangePasswordPage() {
-  const { loginWithToken } = useAuth()
+  const { me, loginWithToken } = useAuth()
   const navigate = useNavigate()
   const change = useChangePassword()
   const [formError, setFormError] = useState<string | null>(null)
@@ -37,6 +37,9 @@ export function ChangePasswordPage() {
       else setFormError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again')
     }
   })
+
+  // Voluntary changes live on the Account page; this one is only for the forced flow.
+  if (me && !me.mustChangePassword) return <Navigate to="/" replace />
 
   return (
     <div className="min-h-screen bg-bg px-6 pt-[120px]">
