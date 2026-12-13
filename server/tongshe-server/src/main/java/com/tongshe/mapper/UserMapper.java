@@ -13,4 +13,7 @@ public interface UserMapper {
     int count();
 
     void insert(User user);
+
+    /** Sets a new hash and the forced-change flag, and bumps token_version so every earlier token stops working. */
+    int updatePassword(@Param("id") long id, @Param("hash") String hash, @Param("mustChange") boolean mustChange);
 }

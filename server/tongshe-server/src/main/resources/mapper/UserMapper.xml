@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.tongshe.mapper.UserMapper">
-    <sql id="cols">id, name, account, password_hash, created_at</sql>
+    <sql id="cols">id, name, account, password_hash, created_at, token_version, must_change_password</sql>
 
     <select id="findByAccount" resultType="com.tongshe.pojo.entity.User">
         SELECT <include refid="cols"/> FROM `user` WHERE account = #{account}
@@ -19,4 +19,10 @@
         INSERT INTO `user` (name, account, password_hash, created_at)
         VALUES (#{name}, #{account}, #{passwordHash}, #{createdAt})
     </insert>
+
+    <update id="updatePassword">
+        UPDATE `user` SET password_hash = #{hash}, must_change_password = #{mustChange},
+                          token_version = token_version + 1
+        WHERE id = #{id}
+    </update>
 </mapper>

@@ -102,7 +102,8 @@ public class Fixtures {
     }
 
     public String tokenFor(long userId) {
-        return jwtService.issue(userId);
+        Integer tv = jdbc.queryForObject("SELECT token_version FROM `user` WHERE id = ?", Integer.class, userId);
+        return jwtService.issue(userId, tv == null ? 0 : tv);
     }
 
     private long insert(String sql, Object... args) {

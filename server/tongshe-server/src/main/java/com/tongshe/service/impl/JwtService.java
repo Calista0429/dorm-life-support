@@ -19,6 +19,11 @@ import java.util.Optional;
 public class JwtService {
 
     private static final String UID = "uid";
+    private static final String TV = "tv";
+
+    /** {@code tokenVersion} is 0 for tokens issued before V3, which carry no {@code tv} claim. */
+    public record TokenClaims(long userId, int tokenVersion) {
+    }
 
     private final SecretKey key;
     private final Duration ttl;
@@ -35,18 +40,19 @@ public class JwtService {
         this.clock = clock;
     }
 
-    public String issue(long userId) {
+    public String issue(long userId, int tokenVersion) {
         Date now = Date.from(clock.instant());
         return Jwts.builder()
                 .claim(UID, userId)
+                .claim(TV, tokenVersion)
                 .issuedAt(now)
                 .expiration(Date.from(clock.instant().plus(ttl)))
                 .signWith(key, Jwts.SIG.HS256)
                 .compact();
     }
 
-    /** The user id in a valid, unexpired token; empty for anything else. */
-    public Optional<Long> parse(String token) {
+    /** The claims of a valid, unexpired token; empty for anything else. */
+    public Optional<TokenClaims> parse(String token) {
         if (token == null || token.isBlank()) {
             return Optional.empty();
         }
@@ -58,7 +64,11 @@ public class JwtService {
                     .parseSignedClaims(token)
                     .getPayload();
             Number uid = claims.get(UID, Number.class);
-            return uid == null ? Optional.empty() : Optional.of(uid.longValue());
+            if (uid == null) {
+                return Optional.empty();
+            }
+            Number tv = claims.get(TV, Number.class);
+            return Optional.of(new TokenClaims(uid.longValue(), tv == null ? 0 : tv.intValue()));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }

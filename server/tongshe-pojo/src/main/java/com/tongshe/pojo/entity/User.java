@@ -17,4 +17,6 @@ public class User {
     private String account;
     private String passwordHash;
     private Instant createdAt;
+    private int tokenVersion;
+    private boolean mustChangePassword;
 }

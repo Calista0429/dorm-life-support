@@ -20,4 +20,5 @@ public class RoomMember {
     private Role role;
     private MemberStatus status;
     private Instant joinedAt;
+    private Instant leftAt;
 }

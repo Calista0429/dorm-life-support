@@ -128,8 +128,8 @@ public class InviteServiceImpl implements InviteService {
             memberMapper.insert(RoomMember.builder().roomId(roomId).userId(user.getId()).role(Role.MEMBER)
                     .status(MemberStatus.ACTIVE).joinedAt(now).build());
         }
-        return new JoinResultVO(jwtService.issue(user.getId()),
-                new UserVO(user.getId(), user.getName(), user.getAccount()), roomId);
+        return new JoinResultVO(jwtService.issue(user.getId(), user.getTokenVersion()),
+                new UserVO(user.getId(), user.getName(), user.getAccount(), user.isMustChangePassword()), roomId);
     }
 
     private User register(JoinDTO dto) {

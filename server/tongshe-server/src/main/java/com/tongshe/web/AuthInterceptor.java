@@ -4,6 +4,7 @@ import com.tongshe.common.context.BaseContext;
 import com.tongshe.common.exception.AppException;
 import com.tongshe.common.exception.ErrorCode;
 import com.tongshe.mapper.UserMapper;
+import com.tongshe.pojo.entity.User;
 import com.tongshe.service.impl.JwtService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -40,9 +41,12 @@ public class AuthInterceptor implements HandlerInterceptor {
         if (MATCHER.match("/api/auth/login", path)) {
             return true;
         }
-        Optional<Long> userId = authenticate(request);
-        if (userId.isPresent()) {
-            BaseContext.setCurrentId(userId.get());
+        Optional<User> user = authenticate(request);
+        if (user.isPresent()) {
+            if (user.get().isMustChangePassword() && !isAllowedWhileChangeRequired(request, path)) {
+                throw new AppException(ErrorCode.PASSWORD_CHANGE_REQUIRED);
+            }
+            BaseContext.setCurrentId(user.get().getId());
             return true;
         }
         if (isTokenOptional(request, path)) {
@@ -61,13 +65,22 @@ public class AuthInterceptor implements HandlerInterceptor {
                 || MATCHER.match("/api/invites/*/join", path);
     }
 
-    /** A token is accepted only if it is valid and its user still exists. */
-    private Optional<Long> authenticate(HttpServletRequest request) {
+    /** A forced password change leaves only reading the profile and setting the new password. */
+    private static boolean isAllowedWhileChangeRequired(HttpServletRequest request, String path) {
+        return ("GET".equals(request.getMethod()) && MATCHER.match("/api/me", path))
+                || ("PUT".equals(request.getMethod()) && MATCHER.match("/api/me/password", path));
+    }
+
+    /** A token is accepted only if it is valid, its user still exists and the token version is current. */
+    private Optional<User> authenticate(HttpServletRequest request) {
         String header = request.getHeader("Authorization");
         if (header == null || !header.startsWith(BEARER)) {
             return Optional.empty();
         }
         return jwtService.parse(header.substring(BEARER.length()).trim())
-                .filter(id -> userMapper.findById(id) != null);
+                .map(claims -> {
+                    User user = userMapper.findById(claims.userId());
+                    return user != null && user.getTokenVersion() == claims.tokenVersion() ? user : null;
+                });
     }
 }

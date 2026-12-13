@@ -29,13 +29,13 @@ class JwtServiceTest {
     @Test
     void issueThenParse_roundTrips() {
         JwtService jwt = service(SECRET);
-        assertThat(jwt.parse(jwt.issue(42L))).contains(42L);
+        assertThat(jwt.parse(jwt.issue(42L, 3))).contains(new JwtService.TokenClaims(42L, 3));
     }
 
     @Test
     void tamperedToken_parsesEmpty() {
         JwtService jwt = service(SECRET);
-        String token = jwt.issue(42L);
+        String token = jwt.issue(42L, 0);
         String tampered = token.substring(0, token.length() - 2) + (token.endsWith("AA") ? "BB" : "AA");
         assertThat(jwt.parse(tampered)).isEmpty();
         assertThat(jwt.parse("garbage")).isEmpty();
@@ -45,16 +45,16 @@ class JwtServiceTest {
 
     @Test
     void tokenSignedWithOtherSecret_parsesEmpty() {
-        String token = service("another-secret-0123456789abcdef0123456789").issue(42L);
+        String token = service("another-secret-0123456789abcdef0123456789").issue(42L, 0);
         assertThat(service(SECRET).parse(token)).isEmpty();
     }
 
     @Test
     void parse_usesInjectedClockForExpiry() {
         JwtService jwt = service(SECRET);
-        String token = jwt.issue(42L);
+        String token = jwt.issue(42L, 0);
         clock.setInstant(clock.instant().plus(Duration.ofDays(7)).minusSeconds(5));
-        assertThat(jwt.parse(token)).contains(42L);
+        assertThat(jwt.parse(token)).contains(new JwtService.TokenClaims(42L, 0));
         clock.setInstant(clock.instant().plusSeconds(10));
         assertThat(jwt.parse(token)).isEmpty();
     }
@@ -70,6 +70,6 @@ class JwtServiceTest {
 
     @Test
     void exactly32ByteSecret_isAccepted() {
-        assertThat(service("01234567890123456789012345678901").issue(1L)).isNotBlank();
+        assertThat(service("01234567890123456789012345678901").issue(1L, 0)).isNotBlank();
     }
 }

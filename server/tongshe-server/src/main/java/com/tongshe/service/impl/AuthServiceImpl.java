@@ -43,7 +43,7 @@ public class AuthServiceImpl implements AuthService {
         if (user == null || !ok) {
             throw new AppException(ErrorCode.LOGIN_FAILED, LOGIN_FAILED_MESSAGE);
         }
-        return new AuthResult(jwtService.issue(user.getId()), toVO(user));
+        return new AuthResult(jwtService.issue(user.getId(), user.getTokenVersion()), toVO(user));
     }
 
     @Override
@@ -52,10 +52,10 @@ public class AuthServiceImpl implements AuthService {
         if (user == null) {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
-        return new MeVO(user.getId(), user.getName(), user.getAccount(), roomMemberMapper.findRoomsOfUser(userId));
+        return new MeVO(user.getId(), user.getName(), user.getAccount(), user.isMustChangePassword(), roomMemberMapper.findRoomsOfUser(userId));
     }
 
     private static UserVO toVO(User user) {
-        return new UserVO(user.getId(), user.getName(), user.getAccount());
+        return new UserVO(user.getId(), user.getName(), user.getAccount(), user.isMustChangePassword());
     }
 }
