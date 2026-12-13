@@ -12,7 +12,11 @@ import java.util.List;
  */
 public record ExpenseUpsertDTO(String title, String amount, Category category, Long payerId, LocalDate occurredOn,
                                String note, Long attachmentId, SplitMethod splitMethod,
-                               List<Participant> participants) {
+                               List<Participant> participants, List<Item> items, Long repairId) {
+
+    /** Optional itemised line; {@code quantity} is free text. */
+    public record Item(String name, String quantity, String amount) {
+    }
 
     /** {@code amount} is required iff the split method is CUSTOM. */
     public record Participant(Long userId, String amount) {

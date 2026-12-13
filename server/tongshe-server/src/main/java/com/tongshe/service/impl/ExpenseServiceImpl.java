@@ -5,6 +5,7 @@ import com.tongshe.common.exception.ErrorCode;
 import com.tongshe.common.money.Money;
 import com.tongshe.common.split.ShareCalculator;
 import com.tongshe.mapper.ExpenseEventMapper;
+import com.tongshe.mapper.ExpenseItemMapper;
 import com.tongshe.mapper.ExpenseMapper;
 import com.tongshe.mapper.ExpenseShareMapper;
 import com.tongshe.mapper.PaymentMapper;
@@ -15,6 +16,7 @@ import com.tongshe.pojo.dto.ExpenseUpdateDTO;
 import com.tongshe.pojo.dto.ExpenseUpsertDTO;
 import com.tongshe.pojo.entity.Expense;
 import com.tongshe.pojo.entity.ExpenseEvent;
+import com.tongshe.pojo.entity.ExpenseItem;
 import com.tongshe.pojo.entity.ExpenseShare;
 import com.tongshe.pojo.entity.Payment;
 import com.tongshe.pojo.entity.User;
@@ -27,6 +29,7 @@ import com.tongshe.pojo.enums.SplitMethod;
 import com.tongshe.pojo.vo.AttachmentVO;
 import com.tongshe.pojo.vo.EventVO;
 import com.tongshe.pojo.vo.ExpenseDetailVO;
+import com.tongshe.pojo.vo.ItemVO;
 import com.tongshe.pojo.vo.PaymentVO;
 import com.tongshe.pojo.vo.PersonVO;
 import com.tongshe.pojo.vo.ShareVO;
@@ -60,6 +63,7 @@ public class ExpenseServiceImpl implements ExpenseService {
     private final ExpenseShareMapper shareMapper;
     private final PaymentMapper paymentMapper;
     private final ExpenseEventMapper eventMapper;
+    private final ExpenseItemMapper itemMapper;
     private final RoomMapper roomMapper;
     private final RoomMemberMapper memberMapper;
     private final UserMapper userMapper;
@@ -71,7 +75,7 @@ public class ExpenseServiceImpl implements ExpenseService {
     private final Clock clock;
 
     public ExpenseServiceImpl(ExpenseMapper expenseMapper, ExpenseShareMapper shareMapper, PaymentMapper paymentMapper,
-                              ExpenseEventMapper eventMapper, RoomMapper roomMapper, RoomMemberMapper memberMapper,
+                              ExpenseEventMapper eventMapper, ExpenseItemMapper itemMapper, RoomMapper roomMapper, RoomMemberMapper memberMapper,
                               UserMapper userMapper, AttachmentService attachmentService, RoomService roomService,
                               ExpenseCodeGenerator codeGenerator, ExpenseEventRecorder events, ObjectMapper json,
                               Clock clock) {
@@ -79,6 +83,7 @@ public class ExpenseServiceImpl implements ExpenseService {
         this.shareMapper = shareMapper;
         this.paymentMapper = paymentMapper;
         this.eventMapper = eventMapper;
+        this.itemMapper = itemMapper;
         this.roomMapper = roomMapper;
         this.memberMapper = memberMapper;
         this.userMapper = userMapper;
@@ -124,10 +129,14 @@ public class ExpenseServiceImpl implements ExpenseService {
         insertWithRetry(expense);
 
         insertShares(expense, 1, in);
+        insertItems(expense.getId(), in.items());
 
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("amount", Money.format(in.total()));
         payload.put("participantCount", in.shares().size());
+        if (!in.items().isEmpty()) {
+            payload.put("itemCount", in.items().size());
+        }
         events.record(expense.getId(), EventType.CREATED, payload);
 
         return detail(expense.getId());
@@ -148,6 +157,40 @@ public class ExpenseServiceImpl implements ExpenseService {
         if (in.attachmentId() != null) {
             attachmentService.requireInRoom(in.attachmentId(), roomId);
         }
+    }
+
+    private void insertItems(long expenseId, List<ExpenseItem> items) {
+        for (ExpenseItem item : items) {
+            item.setExpenseId(expenseId);
+            itemMapper.insert(item);
+        }
+    }
+
+    /** Items as {name, quantity, amount} maps for the activity log. */
+    private static List<Map<String, Object>> itemSnapshot(List<ExpenseItem> items) {
+        return items.stream().map(i -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("name", i.getName());
+            m.put("quantity", i.getQuantity());
+            m.put("amount", Money.format(i.getAmount()));
+            return m;
+        }).toList();
+    }
+
+    /** P3: same rows in the same order, comparing normalised values. */
+    private static boolean sameItems(List<ExpenseItem> a, List<ExpenseItem> b) {
+        if (a.size() != b.size()) {
+            return false;
+        }
+        for (int i = 0; i < a.size(); i++) {
+            ExpenseItem x = a.get(i);
+            ExpenseItem y = b.get(i);
+            if (!x.getName().equals(y.getName()) || !java.util.Objects.equals(x.getQuantity(), y.getQuantity())
+                    || x.getAmount().compareTo(y.getAmount()) != 0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** R4: the original creator's share is CONFIRMED and the payer's is ADVANCED; everyone else PENDING and UNPAID. */
@@ -214,6 +257,11 @@ public class ExpenseServiceImpl implements ExpenseService {
         expense.setUpdatedAt(clock.instant());
         expenseMapper.updateFields(expense);
 
+        List<ExpenseItem> oldItems = itemMapper.findByExpense(expenseId);
+        boolean itemsChanged = !sameItems(oldItems, in.items());
+        itemMapper.deleteByExpense(expenseId);
+        insertItems(expenseId, in.items());
+
         if (reconfirm) {
             insertShares(expense, newVersion, in);
         } else {
@@ -237,6 +285,10 @@ public class ExpenseServiceImpl implements ExpenseService {
         if (payerChanged) {
             payload.put("fromPayerName", person(oldPayerId).name());
             payload.put("toPayerName", person(in.payerId()).name());
+        }
+        if (itemsChanged) {
+            payload.put("fromItems", itemSnapshot(oldItems));
+            payload.put("toItems", itemSnapshot(in.items()));
         }
         events.record(expenseId, EventType.UPDATED, payload);
         return detail(expenseId);
@@ -399,18 +451,22 @@ public class ExpenseServiceImpl implements ExpenseService {
             attachment = new AttachmentVO(a.getId(), a.getFileName(), a.getContentType(), a.getSize());
         }
 
+        List<ItemVO> items = itemMapper.findByExpense(expense.getId()).stream()
+                .map(i -> new ItemVO(i.getId(), i.getName(), i.getQuantity(), i.getAmount())).toList();
+
         return new ExpenseDetailVO(expense.getId(), expense.getCode(), expense.getTitle(), expense.getCategory(),
                 expense.getTotalAmount(), person(expense.getPayerId()), expense.getOccurredOn(), expense.getNote(),
                 attachment, expense.getSplitMethod(), expense.getVersion(), expense.getStatus(),
                 expense.getVoidReason(), person(expense.getCreatedBy()), expense.getCreatedAt(),
                 ExpenseStates.confirmedCount(shares), shares.size(), ExpenseStates.allConfirmed(shares),
                 ExpenseStates.paymentState(shares, expense.getPayerId()), shareVos, eventVos,
-                ExpensePermissions.of(expense, shares, livePayments, CurrentUser.id()));
+                ExpensePermissions.of(expense, shares, livePayments, CurrentUser.id()), items, null);
     }
 
     /** Everything parsed and checked that does not need the database. */
     private record ValidInput(String title, BigDecimal total, long payerId, java.time.LocalDate occurredOn,
-                              String note, Long attachmentId, Map<Long, BigDecimal> shares) {
+                              String note, Long attachmentId, Map<Long, BigDecimal> shares,
+                              List<ExpenseItem> items) {
     }
 
     private ValidInput validate(ExpenseUpsertDTO dto) {
@@ -465,7 +521,8 @@ public class ExpenseServiceImpl implements ExpenseService {
             }
             shares = ShareCalculator.custom(total, amounts);
         }
-        return new ValidInput(title, total, dto.payerId(), dto.occurredOn(), note, dto.attachmentId(), shares);
+        return new ValidInput(title, total, dto.payerId(), dto.occurredOn(), note, dto.attachmentId(), shares,
+                ExpenseItems.validate(dto.items(), total));
     }
 
     private void requireActiveMember(long roomId, long userId, String role) {

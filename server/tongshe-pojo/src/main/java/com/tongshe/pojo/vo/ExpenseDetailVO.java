@@ -14,5 +14,6 @@ public record ExpenseDetailVO(long id, String code, String title, Category categ
                               SplitMethod splitMethod, int version, ExpenseStatus status, String voidReason,
                               PersonVO createdBy, Instant createdAt, int confirmedCount, int participantCount,
                               boolean allConfirmed, String paymentState, List<ShareVO> shares,
-                              List<EventVO> events, PermissionsVO permissions) {
+                              List<EventVO> events, PermissionsVO permissions, List<ItemVO> items,
+                              RepairRefVO repair) {
 }

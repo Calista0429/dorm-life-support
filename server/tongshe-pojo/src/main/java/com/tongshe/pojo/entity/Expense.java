@@ -29,6 +29,7 @@ public class Expense {
     private Integer version;
     private ExpenseStatus status;
     private String voidReason;
+    private Long repairId;
     private Long createdBy;
     private Instant createdAt;
     private Instant updatedAt;

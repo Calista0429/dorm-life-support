@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.tongshe.mapper.ExpenseItemMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO expense_item (expense_id, name, quantity, amount)
+        VALUES (#{expenseId}, #{name}, #{quantity}, #{amount})
+    </insert>
+
+    <delete id="deleteByExpense">
+        DELETE FROM expense_item WHERE expense_id = #{expenseId}
+    </delete>
+
+    <select id="findByExpense" resultType="com.tongshe.pojo.entity.ExpenseItem">
+        SELECT id, expense_id, name, quantity, amount
+        FROM expense_item WHERE expense_id = #{expenseId}
+        ORDER BY id
+    </select>
+</mapper>

@@ -12,6 +12,7 @@ public enum ErrorCode {
     INVALID_AMOUNT(HttpStatus.BAD_REQUEST, "Enter an amount between 0.01 and 999999.99"),
     SHARE_SUM_MISMATCH(HttpStatus.BAD_REQUEST, "Shares do not add up to the total"),
     SHARE_TOO_SMALL(HttpStatus.BAD_REQUEST, "Every share must be at least 0.01"),
+    ITEM_SUM_MISMATCH(HttpStatus.BAD_REQUEST, "Items do not add up to the total"),
     FILE_TOO_LARGE(HttpStatus.BAD_REQUEST, "File is larger than 10 MB"),
     FILE_TYPE_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "Only JPG, PNG or PDF files are allowed"),
     INVITE_INVALID(HttpStatus.BAD_REQUEST, "This invite code is invalid or has expired"),
@@ -26,6 +27,7 @@ public enum ErrorCode {
     VERSION_CONFLICT(HttpStatus.CONFLICT, "Expense updated"),
     EXPENSE_LOCKED(HttpStatus.CONFLICT, "This expense has a payment in progress and can no longer be changed"),
     INVALID_STATE(HttpStatus.CONFLICT, "This action is not available in the current state"),
+    REPAIR_UPDATED(HttpStatus.CONFLICT, "This ticket was just updated"),
     IDEMPOTENCY_KEY_REUSED(HttpStatus.UNPROCESSABLE_ENTITY, "Idempotency-Key was already used for a different request"),
     INTERNAL(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong. Please try again");
 

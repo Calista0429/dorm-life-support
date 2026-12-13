@@ -10,12 +10,12 @@
     </insert>
 
     <select id="findInRoom" resultType="com.tongshe.pojo.entity.Expense">
-        SELECT id, room_id, code, title, category, total_amount, payer_id, occurred_on, note, split_method, attachment_id, version, status, void_reason, created_by, created_at, updated_at
+        SELECT id, room_id, code, title, category, total_amount, payer_id, occurred_on, note, split_method, attachment_id, version, status, void_reason, repair_id, created_by, created_at, updated_at
         FROM expense WHERE id = #{id} AND room_id = #{roomId}
     </select>
 
     <select id="lockInRoom" resultType="com.tongshe.pojo.entity.Expense">
-        SELECT id, room_id, code, title, category, total_amount, payer_id, occurred_on, note, split_method, attachment_id, version, status, void_reason, created_by, created_at, updated_at
+        SELECT id, room_id, code, title, category, total_amount, payer_id, occurred_on, note, split_method, attachment_id, version, status, void_reason, repair_id, created_by, created_at, updated_at
         FROM expense WHERE id = #{id} AND room_id = #{roomId} FOR UPDATE
     </select>
 
