@@ -14,6 +14,6 @@ describe('TopBar', () => {
     expect(bell).not.toBeDisabled()
     await userEvent.tab() // first tab stop in the top bar is the bell (sync status has none when ok)
     expect(bell).toHaveFocus()
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Coming in phase 2')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Coming in phase 3')
   })
 })

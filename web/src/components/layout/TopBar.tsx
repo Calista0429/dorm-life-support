@@ -16,7 +16,7 @@ export function TopBar({ room }: { room?: RoomVO }) {
       </nav>
       <div className="flex items-center gap-[15px]">
         <SyncStatus timeZone={room?.timezone} />
-        <Tooltip content="Coming in phase 2">
+        <Tooltip content="Coming in phase 3">
           <button
             type="button"
             aria-disabled="true"
