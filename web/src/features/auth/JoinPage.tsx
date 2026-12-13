@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import homeIcon from '../../assets/icons/home.svg'
 import { ApiError, apiFetch } from '../../api/client'
 import { INVITE_CODE_PATTERN, useInvite } from '../../api/hooks/useInvite'
@@ -51,6 +51,8 @@ export function JoinPage() {
 
   if (meError) return <AuthError onRetry={retry} />
   if (loading) return <AuthLoading />
+  // The invite endpoints answer 403 PASSWORD_CHANGE_REQUIRED until the temporary password is replaced.
+  if (me?.mustChangePassword) return <Navigate to="/change-password" replace />
 
   const preview = debouncedCode === code ? invite.data : undefined
   const inviteError = debouncedCode === code && invite.error instanceof ApiError ? invite.error : null

@@ -1,9 +1,11 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
+import { useLocation } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { RootRedirect } from '../../auth/RootRedirect'
 import { token } from '../../auth/token'
+import { me } from '../../test/fixtures'
 import { fail, server } from '../../test/server'
 import { renderAuthRoutes } from '../../test/render'
 import { JoinPage } from './JoinPage'
@@ -11,6 +13,10 @@ import { LoginPage } from './LoginPage'
 
 const renderJoin = (route = '/join') =>
   renderAuthRoutes(route, { login: <LoginPage />, join: <JoinPage />, root: <RootRedirect /> })
+
+function Where() {
+  return <p data-testid="where">{useLocation().pathname}</p>
+}
 
 type User = ReturnType<typeof userEvent.setup>
 
@@ -23,6 +29,15 @@ async function fillRegistration(user: User, confirm = 'password-1') {
   await user.type(screen.getByLabelText('Password'), 'password-1')
   await user.type(screen.getByLabelText('Confirm password'), confirm)
 }
+
+describe('JoinPage for a signed-in user who must change the password', () => {
+  it('redirects to /change-password', async () => {
+    token.set('t')
+    server.use(http.get('*/api/me', () => Response.json({ code: 1, msg: null, errorCode: null, data: { ...me, rooms: [], mustChangePassword: true } })))
+    renderAuthRoutes('/join', { login: <LoginPage />, join: <JoinPage />, root: <Where /> })
+    expect(await screen.findByTestId('where')).toHaveTextContent('/change-password')
+  })
+})
 
 describe('JoinPage', () => {
   it('uppercases the code and previews the room, admin and member count', async () => {

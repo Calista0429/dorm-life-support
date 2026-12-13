@@ -51,6 +51,13 @@ describe('RootRedirect', () => {
     renderAt('/')
     expect(await screen.findByText('JOIN PAGE')).toBeInTheDocument()
   })
+  it('sends a forced-change user without rooms to /change-password, not /join', async () => {
+    token.set('t')
+    server.use(http.get('*/api/me', () => okMe({ ...me, rooms: [], mustChangePassword: true })))
+    renderAt('/')
+    expect(await screen.findByText('CHANGE PASSWORD')).toBeInTheDocument()
+    expect(screen.queryByText('JOIN PAGE')).not.toBeInTheDocument()
+  })
 })
 
 describe('RequireAuth', () => {
