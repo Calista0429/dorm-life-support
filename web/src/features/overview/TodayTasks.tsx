@@ -1,14 +1,25 @@
 import { Link } from 'react-router'
-import type { ToConfirmItem, ToVerifyItem } from '../../api/types'
+import type { RepairTaskItem, ToConfirmItem, ToVerifyItem } from '../../api/types'
 import taskBill from '../../assets/icons/task-bill.svg'
 import { formatMoney } from '../../lib/money'
+import { STATUS_LABEL } from '../../lib/repairLabels'
 
 type Task = { key: string; to: string; title: string; sub: string }
 
 const MAX_TASKS = 4
 
-/** My open to-dos: shares to confirm and payments to verify (Figma 16:465). Repairs arrive in phase 2. */
-export function TodayTasks({ roomId, toConfirm, toVerify }: { roomId: number; toConfirm: ToConfirmItem[]; toVerify: ToVerifyItem[] }) {
+/** My open to-dos: shares to confirm and payments to verify (Figma 16:465). Then repair tickets to review, then ones I'm following. */
+export function TodayTasks({
+  roomId,
+  toConfirm,
+  toVerify,
+  repairTasks,
+}: {
+  roomId: number
+  toConfirm: ToConfirmItem[]
+  toVerify: ToVerifyItem[]
+  repairTasks: RepairTaskItem[]
+}) {
   const expense = (id: number) => `/rooms/${roomId}/expenses/${id}`
   const tasks: Task[] = [
     ...toConfirm.map((t) => ({
@@ -23,6 +34,15 @@ export function TodayTasks({ roomId, toConfirm, toVerify }: { roomId: number; to
       title: `Verify ${t.fromName}'s payment`,
       sub: `${t.title} · ${formatMoney(t.amount)}`,
     })),
+    // The server already puts REVIEW before FOLLOW; sorting here keeps the order if it ever changes.
+    ...[...repairTasks]
+      .sort((a, b) => Number(b.kind === 'REVIEW') - Number(a.kind === 'REVIEW'))
+      .map((t) => ({
+        key: `r${t.repairId}`,
+        to: `/rooms/${roomId}/repairs/${t.repairId}`,
+        title: t.kind === 'REVIEW' ? `${t.title} ready for review` : `${t.title} · ${STATUS_LABEL[t.status]}`,
+        sub: t.kind === 'REVIEW' ? 'Check that it works before accepting.' : 'View latest progress',
+      })),
   ]
   const shown = tasks.slice(0, MAX_TASKS)
   const more = tasks.length - shown.length

@@ -61,9 +61,9 @@ export function OverviewPage() {
       ) : (
         <div className="grid grid-cols-[minmax(0,1fr)_384px] gap-6">
           <LedgerCard roomId={roomId} roomNo={room.roomNo} summary={summary} members={room.members} />
-          <TodayTasks roomId={roomId} toConfirm={data.toConfirm} toVerify={data.toVerify} />
+          <TodayTasks roomId={roomId} toConfirm={data.toConfirm} toVerify={data.toVerify} repairTasks={data.repairTasks} />
           <RecentExpenses roomId={roomId} expenses={data.recentExpenses} />
-          <ActivityFeed activity={data.activity} timeZone={room.timezone} now={now} />
+          <ActivityFeed activity={data.activity} toConfirm={data.toConfirm} roomId={roomId} timeZone={room.timezone} now={now} />
         </div>
       )}
     </div>

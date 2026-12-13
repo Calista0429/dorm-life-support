@@ -114,7 +114,7 @@ describe('OverviewPage', () => {
     serve({
       ...overview,
       activity: [
-        { type: 'CREATED', actorName: 'Xu Ning', expenseId: 5, expenseTitle: 'Gas', payload: { amount: '50.00' }, createdAt: '2026-12-10T02:32:00Z' },
+        { type: 'CREATED', actorName: 'Xu Ning', expenseId: 5, expenseTitle: 'Gas', repairId: null, repairTitle: null, payload: { amount: '50.00' }, createdAt: '2026-12-10T02:32:00Z' },
         ...overview.activity,
       ],
     })
@@ -124,10 +124,89 @@ describe('OverviewPage', () => {
     expect(items).toHaveLength(5)
     expect(items[0]).toHaveTextContent('10:32')
     expect(items[0]).toHaveTextContent('Xu Ning added the Gas expense')
-    expect(items[0]).toHaveTextContent('Total ¥ 50.00. Please confirm your share.')
+    expect(items[0]).toHaveTextContent('Total ¥ 50.00.')
+    expect(items[0]).not.toHaveTextContent('Please confirm')
+    expect(within(items[0]).getByRole('link', { name: 'Xu Ning added the Gas expense' })).toHaveAttribute('href', '/rooms/1/expenses/5')
     expect(items[1]).toHaveTextContent('Yesterday')
     expect(items[2]).toHaveTextContent('Dec 7')
     expect(items[4]).toHaveTextContent('Dec 3')
+  })
+
+  it('asks for confirmation in the feed only for expenses in toConfirm', async () => {
+    renderApp(<OverviewPage />)
+    const items = within(await screen.findByRole('list', { name: 'Roommate activity' })).getAllByRole('listitem')
+    // fixture activity: expense 4, 3, 2, 1 newest first; 2 and 1 are in toConfirm
+    const byTitle = (t: string) => items.find((i) => i.textContent?.includes(t))!
+    expect(byTitle('Repairs expense')).toHaveTextContent('Please confirm your share.')
+    expect(byTitle('Electricity expense')).toHaveTextContent('Please confirm your share.')
+    expect(byTitle('Water expense')).not.toHaveTextContent('Please confirm')
+  })
+
+  it('shows purchases and repair updates in the feed, each linking to its page', async () => {
+    serve({
+      ...overview,
+      toConfirm: [],
+      activity: [
+        { type: 'REPAIR_UPDATE', actorName: 'Zhou Yu', expenseId: null, expenseTitle: null, repairId: 7, repairTitle: 'Leaky tap', payload: { fromStatus: 'ACCEPTED', toStatus: 'IN_PROGRESS', note: 'Plumber on Friday' }, createdAt: '2026-12-10T03:00:00Z' },
+        { type: 'REPAIR_UPDATE', actorName: 'Zhou Yu', expenseId: null, expenseTitle: null, repairId: 8, repairTitle: 'Door lock', payload: { fromStatus: 'REVIEW', toStatus: 'DONE', note: null }, createdAt: '2026-12-10T02:00:00Z' },
+        { type: 'CREATED', actorName: 'Chen Yi', expenseId: 9, expenseTitle: 'Groceries', repairId: null, repairTitle: null, payload: { amount: '90.00', itemCount: 3 }, createdAt: '2026-12-10T01:30:00Z' },
+      ],
+    })
+    renderApp(<OverviewPage />)
+    const items = within(await screen.findByRole('list', { name: 'Roommate activity' })).getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent('Plumber on Friday')
+    expect(within(items[0]).getByRole('link', { name: 'Repair progress updated' })).toHaveAttribute('href', '/rooms/1/repairs/7')
+    expect(items[1]).toHaveTextContent('Door lock · Completed')
+    expect(items[2]).toHaveTextContent('Chen Yi recorded a purchase')
+    expect(items[2]).toHaveTextContent('Groceries · 3 items')
+    expect(within(items[2]).getByRole('link')).toHaveAttribute('href', '/rooms/1/expenses/9')
+  })
+
+  describe('repair tasks', () => {
+    const tasksCard = async () => (await screen.findByRole('heading', { name: "Start with today's tasks" })).closest('section')!
+
+    it('REVIEW and FOLLOW tasks read per the brief and link to the ticket', async () => {
+      serve({
+        ...overview,
+        toConfirm: [],
+        repairTasks: [
+          { repairId: 7, title: 'Leaky tap', status: 'REVIEW', kind: 'REVIEW' },
+          { repairId: 8, title: 'Door lock', status: 'IN_PROGRESS', kind: 'FOLLOW' },
+        ],
+      })
+      renderApp(<OverviewPage />)
+      const card = await tasksCard()
+      const review = await within(card).findByRole('link', { name: /Leaky tap ready for review/ })
+      expect(review).toHaveAttribute('href', '/rooms/1/repairs/7')
+      expect(review).toHaveTextContent('Check that it works before accepting.')
+      const follow = within(card).getByRole('link', { name: /Door lock · In progress/ })
+      expect(follow).toHaveAttribute('href', '/rooms/1/repairs/8')
+      expect(follow).toHaveTextContent('View latest progress')
+    })
+
+    it('orders confirm, verify, review, follow and caps at 4', async () => {
+      serve({
+        ...overview,
+        toConfirm: [{ expenseId: 2, title: 'Repairs', myShare: '200.00' }],
+        toVerify: [{ paymentId: 9, expenseId: 4, title: 'Water', fromName: 'Chen Yi', amount: '24.00' }],
+        repairTasks: [
+          { repairId: 8, title: 'Door lock', status: 'IN_PROGRESS', kind: 'FOLLOW' },
+          { repairId: 7, title: 'Leaky tap', status: 'REVIEW', kind: 'REVIEW' },
+          { repairId: 6, title: 'Window latch', status: 'ACCEPTED', kind: 'REVIEW' },
+        ],
+      })
+      renderApp(<OverviewPage />)
+      const card = await tasksCard()
+      await within(card).findByRole('link', { name: /Repairs share pending/ })
+      const links = within(card).getAllByRole('link')
+      expect(links.map((l) => l.textContent)).toEqual([
+        expect.stringContaining('Repairs share pending'),
+        expect.stringContaining("Verify Chen Yi's payment"),
+        expect.stringContaining('Leaky tap ready for review'),
+        expect.stringContaining('Window latch ready for review'),
+        'and 1 more',
+      ])
+    })
   })
 
   it('renders the noExpenses card for a room with no expenses', async () => {

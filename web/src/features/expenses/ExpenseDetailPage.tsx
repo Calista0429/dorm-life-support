@@ -246,7 +246,7 @@ export function ExpenseDetailPage() {
           <h2 className="text-[19px] leading-[29px] font-bold text-ink">Receipt</h2>
           <ReceiptCard roomId={roomId} attachment={expense.attachment} />
           <h2 className="mt-[34px] text-[19px] leading-[29px] font-bold text-ink">Activity log</h2>
-          <EventTimeline events={expense.events} timeZone={timeZone} />
+          <EventTimeline events={expense.events} timeZone={timeZone} allConfirmed={expense.allConfirmed} />
         </Panel>
       </div>
 

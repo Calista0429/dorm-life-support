@@ -175,9 +175,10 @@ export const overview: OverviewVO = {
     { expenseId: 1, title: 'Electricity', myShare: '62.15' },
   ],
   toVerify: [],
+  repairTasks: [],
   recentExpenses: expenseList,
   activity: expenseList.map((e) => ({
-    type: 'CREATED', actorName: e.payerName, expenseId: e.id, expenseTitle: e.title, payload: { amount: e.totalAmount, participantCount: 4 },
+    type: 'CREATED', actorName: e.payerName, expenseId: e.id, expenseTitle: e.title, repairId: null, repairTitle: null, payload: { amount: e.totalAmount, participantCount: 4 },
     createdAt: `${e.occurredOn}T02:00:00Z`,
   })),
 }

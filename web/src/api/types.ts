@@ -350,11 +350,21 @@ export interface ToVerifyItem {
   fromName: string
   amount: Money
 }
+export interface RepairTaskItem {
+  repairId: number
+  title: string
+  status: RepairStatus
+  kind: 'REVIEW' | 'FOLLOW'
+}
 export interface ActivityItem {
   type: string
   actorName: string
-  expenseId: number
-  expenseTitle: string
+  /** Null on repair rows. */
+  expenseId: number | null
+  expenseTitle: string | null
+  /** Set on `REPAIR_UPDATE` rows only. */
+  repairId: number | null
+  repairTitle: string | null
   payload: Record<string, unknown>
   createdAt: Instant
 }
@@ -362,6 +372,7 @@ export interface OverviewVO {
   summary: SummaryVO
   toConfirm: ToConfirmItem[]
   toVerify: ToVerifyItem[]
+  repairTasks: RepairTaskItem[]
   recentExpenses: ExpenseListItemVO[]
   activity: ActivityItem[]
 }

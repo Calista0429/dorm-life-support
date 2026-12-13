@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { EventType } from '../api/types'
 import { eventText } from './eventText'
 
-const ev = (type: EventType, payload: Record<string, unknown> = {}, expenseTitle?: string) =>
-  eventText({ type, actorName: 'Zhou Yu', expenseTitle, payload })
+const ev = (type: EventType, payload: Record<string, unknown> = {}, expenseTitle?: string, awaitingConfirm = true) =>
+  eventText({ type, actorName: 'Zhou Yu', expenseTitle, payload, awaitingConfirm })
 
 describe('eventText', () => {
   it('CREATED names the expense and the total', () => {
@@ -21,6 +21,32 @@ describe('eventText', () => {
     expect(ev('CREATED').detail).toBe('Please confirm your share.')
   })
 
+  it('CREATED asks for confirmation only while awaitingConfirm is true', () => {
+    expect(ev('CREATED', { amount: '248.60' }, 'Electricity', false).detail).toBe('Total ¥ 248.60.')
+    expect(eventText({ type: 'CREATED', actorName: 'Zhou Yu', payload: { amount: '248.60' } }).detail).toBe('Total ¥ 248.60.')
+    expect(ev('CREATED', {}, undefined, false).detail).toBe('')
+  })
+
+  it('CREATED with itemCount reads as a purchase', () => {
+    expect(ev('CREATED', { amount: '90.00', itemCount: 3 }, 'Groceries')).toEqual({
+      title: 'Zhou Yu recorded a purchase',
+      detail: 'Groceries · 3 items',
+    })
+    expect(ev('CREATED', { itemCount: 1 }, 'Soap').detail).toBe('Soap · 1 item')
+    expect(ev('CREATED', { itemCount: 2 }).detail).toBe('2 items')
+  })
+
+  it('REPAIR_UPDATE shows the note, or the title and new status', () => {
+    const r = (payload: Record<string, unknown>) => eventText({ type: 'REPAIR_UPDATE', actorName: 'Zhou Yu', repairTitle: 'Leaky tap', payload })
+    expect(r({ fromStatus: 'ACCEPTED', toStatus: 'IN_PROGRESS', note: 'Plumber coming Friday' })).toEqual({
+      title: 'Repair progress updated',
+      detail: 'Plumber coming Friday',
+    })
+    expect(r({ fromStatus: 'REVIEW', toStatus: 'DONE', note: null }).detail).toBe('Leaky tap · Completed')
+    expect(r({ fromStatus: null, toStatus: 'SUBMITTED' }).detail).toBe('Leaky tap · Submitted')
+    expect(r({ fromStatus: null, toStatus: null, note: null }).detail).toBe('Leaky tap')
+  })
+
   it('UPDATED distinguishes re-confirmation from an in-place edit', () => {
     expect(ev('UPDATED', { reconfirm: true }, 'Water')).toEqual({
       title: 'Zhou Yu updated the Water expense',
@@ -31,6 +57,8 @@ describe('eventText', () => {
 
   it('UPDATED shows the old and new amount and payer when the log kept them', () => {
     expect(ev('UPDATED', { reconfirm: true, fromAmount: '100.00', toAmount: '120.00' }).detail).toBe('Amount ¥ 100.00 → ¥ 120.00. Please confirm your share again.')
+    expect(ev('UPDATED', { reconfirm: true, fromAmount: '120.00', toAmount: '150.00' }, undefined, false).detail).toBe('Amount ¥ 120.00 → ¥ 150.00.')
+    expect(ev('UPDATED', { reconfirm: true }, undefined, false).detail).toBe('The amount or members changed.')
     expect(ev('UPDATED', { reconfirm: true, fromPayerName: 'Zhou Yu', toPayerName: 'Lin Xiao' }).detail).toBe('Payer Zhou Yu → Lin Xiao. Please confirm your share again.')
     expect(
       ev('UPDATED', { reconfirm: true, fromAmount: '100.00', toAmount: '120.00', fromPayerName: 'Zhou Yu', toPayerName: 'Lin Xiao' }).detail,
@@ -88,7 +116,7 @@ describe('eventText', () => {
 
   it('tolerates a null or undefined payload', () => {
     for (const payload of [null, undefined] as unknown as Record<string, unknown>[]) {
-      expect(eventText({ type: 'CREATED', actorName: 'Zhou Yu', payload }).detail).toBe('Please confirm your share.')
+      expect(eventText({ type: 'CREATED', actorName: 'Zhou Yu', payload, awaitingConfirm: true }).detail).toBe('Please confirm your share.')
       expect(eventText({ type: 'DISPUTED', actorName: 'Zhou Yu', payload }).detail).toBe('Reason: none given')
     }
   })

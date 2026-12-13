@@ -6,11 +6,11 @@ import { eventText } from '../../lib/eventText'
 const WITH_DETAIL = new Set(['DISPUTED', 'PAYMENT_REJECTED', 'VOIDED'])
 
 /** Activity log (Figma 16:1035): newest first, as served. */
-export function EventTimeline({ events, timeZone }: { events: EventVO[]; timeZone: string }) {
+export function EventTimeline({ events, timeZone, allConfirmed }: { events: EventVO[]; timeZone: string; allConfirmed: boolean }) {
   return (
     <ol className="mt-[19px]">
       {events.map((e, i) => {
-        const { title, detail } = eventText(e)
+        const { title, detail } = eventText({ ...e, awaitingConfirm: !allConfirmed })
         return (
           <li key={e.id} className="relative pb-[34px] pl-[24px] last:pb-0">
             <span aria-hidden className="absolute top-[8px] left-[5px] size-1.5 rounded-full bg-green" />
