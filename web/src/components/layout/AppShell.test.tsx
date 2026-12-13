@@ -1,6 +1,15 @@
-import { screen } from '@testing-library/react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createQueryClient } from '../../api/queryClient'
+import { AuthProvider } from '../../auth/AuthProvider'
+import { RootRedirect } from '../../auth/RootRedirect'
+import { token } from '../../auth/token'
+import { me } from '../../test/fixtures'
+import { ok } from '../../test/handlers'
 import { fail } from '../../test/server'
 import { server } from '../../test/server'
 import { renderApp } from '../../test/render'
@@ -50,5 +59,29 @@ describe('AppShell', () => {
     renderApp(<AppShell />, { route: `/rooms/${id}` })
     expect(await screen.findByRole('heading', { name: 'Room access denied' })).toBeInTheDocument()
     for (const link of screen.getAllByRole('link')) expect(link.getAttribute('href') ?? '').not.toContain('NaN')
+  })
+
+  it('Switch room after being removed asks the server who I am now, instead of bouncing back', async () => {
+    token.set('t')
+    let meCalls = 0
+    server.use(
+      http.get('*/api/me', () => ok(++meCalls === 1 ? me : { ...me, rooms: [] })), // removed from the only room since the first load
+      http.get('*/api/rooms/1', () => fail(403, 'FORBIDDEN_ROOM', 'Not a member')),
+    )
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter initialEntries={['/rooms/1']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/rooms/:roomId/*" element={<AppShell />} />
+              <Route path="/join" element={<p>JOIN PAGE</p>} />
+              <Route path="*" element={<RootRedirect />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await userEvent.click(await within(await screen.findByRole('main')).findByRole('button', { name: 'Switch room' }))
+    expect(await screen.findByText('JOIN PAGE')).toBeInTheDocument()
   })
 })

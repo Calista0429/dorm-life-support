@@ -1,7 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { Outlet, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { useRoom } from '../../api/hooks/useRoom'
+import { keys } from '../../api/keys'
+import type { MeVO } from '../../api/types'
 import { useAuth } from '../../auth/authContext'
 import { saveLastRoom } from '../../lib/lastRoom'
 import { StateCard } from '../states/StateCard'
@@ -20,19 +23,26 @@ export function AppShell() {
   const roomId = validRoomId ? Number(rawRoomId) : NaN
   const { me } = useAuth()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { data: room, error, isError, refetch } = useRoom(roomId)
 
   useEffect(() => {
     if (room) saveLastRoom(room)
   }, [room])
 
-  const otherRoom = me?.rooms.find((r) => r.roomId !== roomId)
+  // The cached `me` may still list a room we were just removed from; ask the server before choosing where to go.
+  const switchRoom = async () => {
+    await queryClient.refetchQueries({ queryKey: keys.me })
+    const fresh = queryClient.getQueryData<MeVO>(keys.me) ?? me
+    const other = fresh?.rooms.find((r) => r.roomId !== roomId)
+    navigate(other ? `/rooms/${other.roomId}` : '/')
+  }
   // Nav links must never contain NaN; fall back to the user's first room while showing the access card.
   const navRoomId = validRoomId ? roomId : (me?.rooms[0]?.roomId ?? 0)
 
   let content
   if (!validRoomId || (isError && noAccess(error))) {
-    content = <StateCard preset="noRoomAccess" onAction={() => navigate(otherRoom ? `/rooms/${otherRoom.roomId}` : '/')} />
+    content = <StateCard preset="noRoomAccess" onAction={() => void switchRoom()} />
   } else if (isError) {
     content = (
       <div className="flex flex-col items-start gap-3" role="alert">
