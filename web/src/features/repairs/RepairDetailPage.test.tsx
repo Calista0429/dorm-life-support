@@ -156,7 +156,10 @@ describe('RepairDetailPage', () => {
     const accept = await screen.findByRole('button', { name: 'Accept repair' })
     set(detail('DONE')) // what the server now serves; the done page only shows for a DONE ticket
     await user.click(accept)
-    expect(await heading('Repair complete')).toBeInTheDocument()
+    // The detail page's own DONE banner is also headed "Repair complete" and shows for a moment before the route
+    // changes, so wait for something only the done page has.
+    expect(await heading('One less thing to worry about.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Repair complete' })).toBeInTheDocument()
     expect(screen.getByText('Ticket R-202612-003 is closed. Its history stays in your room.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to repair board' })).toHaveAttribute('href', '/rooms/1/repairs')
   })
