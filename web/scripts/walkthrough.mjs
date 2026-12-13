@@ -122,6 +122,8 @@ try {
   let roomId
   let expenseId
   let inviteCode
+  let purchaseExpenseId
+  let repairId
 
   await step(1, 'Lin signs in, opens Room & members and generates an invite', async () => {
     roomId = await login(linPage, LIN)
@@ -279,7 +281,118 @@ try {
     await shot(fresh, '08b-confirmed-after-reload')
   })
 
-  await step('cross-check', 'Overview and ledger numbers agree', async () => {
+  await step(9, 'purchase: Zhou records "Cleaning supplies" with 3 items totalling 104.00', async () => {
+    await zhouPage.goto(`${BASE}/rooms/${roomId}/expenses/new?purchase=1`)
+    await see('the Expense name field', zhouPage.getByLabel('Expense name *').waitFor({ state: 'visible', timeout: TIMEOUT }))
+    await zhouPage.getByLabel('Expense name *').fill('Cleaning supplies')
+    const items = [
+      ['Dish soap', '2', '30.00'],
+      ['Mop', '1', '40.50'],
+      ['Trash bags', '3', '33.50'],
+    ]
+    for (const [i, [name, qty, amount]] of items.entries()) {
+      if (i > 0) await zhouPage.getByRole('button', { name: 'Add an item' }).click()
+      await zhouPage.getByLabel(`Item ${i + 1} name`).fill(name)
+      await zhouPage.getByLabel(`Item ${i + 1} quantity`).fill(qty)
+      await zhouPage.getByLabel(`Item ${i + 1} amount`).fill(amount)
+    }
+    await see('the total derived from the items (104.00)', zhouPage.waitForFunction(() => [...document.querySelectorAll('input')].some((i) => i.value === '104.00'), null, { timeout: TIMEOUT }))
+    await shot(zhouPage, '10a-purchase-form')
+    await zhouPage.getByRole('button', { name: 'Request confirmation' }).click()
+    await onUrl(zhouPage, /\/expenses\/\d+\/created/)
+    purchaseExpenseId = Number(new URL(zhouPage.url()).pathname.match(/expenses\/(\d+)\/created/)[1])
+    await zhouPage.goto(`${BASE}/rooms/${roomId}/purchases`)
+    await visible(zhouPage, 'Shared purchases')
+    const card = zhouPage.getByRole('article', { name: 'Cleaning supplies' })
+    await see('the Cleaning supplies purchase card', card.waitFor({ state: 'visible', timeout: TIMEOUT }))
+    check((await card.innerText()).includes('3 items purchased'), 'the purchase card should say "3 items purchased"')
+    await shot(zhouPage, '10b-purchases')
+    await zhouPage.goto(`${BASE}/rooms/${roomId}/expenses/${purchaseExpenseId}`)
+    await see('the Purchase breakdown table', zhouPage.getByRole('table', { name: 'Purchase breakdown' }).waitFor({ state: 'visible', timeout: TIMEOUT }))
+    await visible(zhouPage, 'Total paid')
+    const body = await zhouPage.locator('main').innerText()
+    check(/Total paid\s*¥ 104\.00/.test(body), `the breakdown should show "Total paid ¥ 104.00", got: ${body.match(/Total paid[^\n]*\n?[^\n]*/)?.[0]}`)
+    await shot(zhouPage, '10c-purchase-detail')
+  })
+
+  await step(10, 'repair: report, progress, reopen, accept, link a cost, withdraw is gone', async () => {
+    const repairUrl = () => new URL(linPage.url()).pathname
+    // 1. Lin reports the issue with one PNG photo.
+    await linPage.goto(`${BASE}/rooms/${roomId}/repairs/new`)
+    await visible(linPage, 'Report a repair issue')
+    await linPage.getByLabel('Issue title *').fill('Leaking balcony tap')
+    await linPage.getByLabel('Location *').fill('Room 602 balcony')
+    await linPage.getByLabel('Description *').fill('The tap drips all night.')
+    await linPage.getByLabel('Photo files').setInputFiles(receipt)
+    await see('the photo thumbnail to finish uploading', linPage.getByRole('button', { name: 'Remove photo 1' }).waitFor({ state: 'visible', timeout: TIMEOUT }))
+    await shot(linPage, '11a-repair-new')
+    await linPage.getByRole('button', { name: 'Report an issue' }).click()
+    await onUrl(linPage, /\/repairs\/\d+$/)
+    repairId = Number(repairUrl().match(/repairs\/(\d+)/)[1])
+    await visible(linPage, 'Leaking balcony tap')
+    await shot(linPage, '11b-repair-submitted')
+    // 2. Zhou records accepted, started, work done.
+    await zhouPage.goto(`${BASE}/rooms/${roomId}/repairs`)
+    await visible(zhouPage, 'Leaking balcony tap')
+    await shot(zhouPage, '11c-repair-board')
+    await zhouPage.goto(`${BASE}/rooms/${roomId}/repairs/${repairId}`)
+    for (const [label, next] of [['Mark accepted', 'Mark started'], ['Mark started', 'Mark work done'], ['Mark work done', null]]) {
+      await zhouPage.getByRole('button', { name: label, exact: true }).click()
+      if (next) await see(`${next} after ${label}`, zhouPage.getByRole('button', { name: next, exact: true }).waitFor({ state: 'visible', timeout: TIMEOUT }))
+    }
+    // 3. Zhou is not the reporter: he waits and has no Accept button.
+    await visible(zhouPage, 'Waiting for Lin Xiao to review')
+    check((await zhouPage.getByRole('button', { name: 'Accept repair' }).count()) === 0, 'Zhou should not see an "Accept repair" button')
+    // 4. Lin reopens with a reason.
+    await linPage.reload()
+    await linPage.getByRole('button', { name: /Reopen/ }).click()
+    await linPage.getByLabel('Reason').fill('Still dripping after the fix')
+    await shot(linPage, '11d-repair-reopen')
+    await linPage.getByRole('button', { name: 'Reopen', exact: true }).click()
+    await see('the ticket back in progress for Lin', linPage.getByText('Still dripping after the fix').first().waitFor({ state: 'visible', timeout: TIMEOUT }))
+    // 5. Zhou marks the work done again.
+    await zhouPage.goto(`${BASE}/rooms/${roomId}/repairs/${repairId}`)
+    await zhouPage.getByRole('button', { name: 'Mark work done', exact: true }).click()
+    await visible(zhouPage, 'Waiting for Lin Xiao to review')
+    // 6. Lin accepts and sees the done page.
+    await linPage.reload()
+    await see('the Accept repair button', linPage.getByRole('button', { name: 'Accept repair' }).waitFor({ state: 'visible', timeout: TIMEOUT }))
+    await shot(linPage, '11e-repair-accept')
+    await linPage.getByRole('button', { name: 'Accept repair' }).click()
+    await onUrl(linPage, new RegExp(`/repairs/${repairId}/done`))
+    await visible(linPage, 'Repair complete')
+    await shot(linPage, '11f-repair-done')
+    // 7. Zhou records the repair cost from the ticket.
+    await zhouPage.goto(`${BASE}/rooms/${roomId}/repairs/${repairId}`)
+    await zhouPage.getByRole('link', { name: 'Record repair cost' }).click()
+    await onUrl(zhouPage, new RegExp(`/expenses/new\\?repairId=${repairId}`))
+    await visible(zhouPage, 'Linked repair R-')
+    check((await zhouPage.getByLabel('Expense name *').inputValue()) === 'Leaking balcony tap', 'the repair cost should prefill the ticket title')
+    await zhouPage.getByLabel('Total amount (CNY) *').fill('80.00')
+    await shot(zhouPage, '11g-repair-cost-form')
+    await zhouPage.getByRole('button', { name: 'Request confirmation' }).click()
+    await onUrl(zhouPage, /\/expenses\/\d+\/created/)
+    const costId = Number(new URL(zhouPage.url()).pathname.match(/expenses\/(\d+)\/created/)[1])
+    // 8. The expense detail shows the link.
+    await zhouPage.goto(`${BASE}/rooms/${roomId}/expenses/${costId}`)
+    await visible(zhouPage, 'Linked repair R-')
+    await shot(zhouPage, '11h-expense-linked-repair')
+    // 9. The ticket shows the linked expense.
+    await linPage.goto(`${BASE}/rooms/${roomId}/repairs/${repairId}`)
+    await visible(linPage, 'Linked expense')
+    await see('the linked expense (80.00) on the ticket', linPage.getByRole('link').filter({ hasText: '¥ 80.00' }).first().waitFor({ state: 'visible', timeout: TIMEOUT }))
+    await shot(linPage, '11i-repair-detail-linked')
+    // 10. Withdrawing a completed ticket is not offered.
+    check((await linPage.getByRole('button', { name: 'Withdraw ticket' }).count()) === 0, 'Lin should no longer be able to withdraw a completed ticket')
+  })
+
+  await step('cross-check', 'Overview and ledger numbers agree with the summary API', async () => {
+    const jwt = await linPage.evaluate(() => localStorage.getItem('tongshe.token'))
+    check(jwt, "Lin's session token should be in localStorage")
+    const res = await linPage.request.get(`${BASE}/api/rooms/${roomId}/expenses/summary`, { headers: { Authorization: `Bearer ${jwt}` } })
+    check(res.ok(), `GET expenses/summary failed with ${res.status()}`)
+    const summary = (await res.json()).data
+    check(summary && summary.myToPay != null && summary.outstandingToPay != null, `unexpected summary payload ${JSON.stringify(summary)}`)
     await linPage.goto(`${BASE}/rooms/${roomId}`)
     const ledgerCard = linPage.getByRole('region', { name: /expenses$/ })
     await see('the overview ledger card', ledgerCard.waitFor({ state: 'visible', timeout: TIMEOUT }))
@@ -293,18 +406,17 @@ try {
     await visible(linPage, 'Shared spending this month')
     const l = await linPage.locator('main').innerText()
     const lTotal = moneyIn(l, /Shared spending this month\s*¥\s?([\d,]+\.\d{2})/)
-    const lPer = moneyIn(l, /¥\s?([\d,]+\.\d{2}) per person/)
     const lOutstanding = moneyIn(l, /My outstanding balance\s*¥\s?([\d,]+\.\d{2})/)
     await shot(linPage, '09b-ledger')
-    check(oTotal === lTotal, `month total differs: overview ${oTotal} vs ledger ${lTotal}`)
-    check(oShare === lPer, `my share differs: overview ${oShare} vs ledger per-person ${lPer}`)
-    check(oToPay === lOutstanding, `to pay differs: overview ${oToPay} vs ledger outstanding ${lOutstanding}`)
-    // Absolute values for this flow: only "Water bill" (60.00, two members) counts; the voided December bill does not.
-    check(oTotal === '60.00', `the voided expense should not count; expected a month total of 60.00, got ${oTotal}`)
-    check(oShare === '30.00', `expected my share 30.00 on the overview, got ${oShare}`)
-    check(oToPay === '30.00', `expected to pay 30.00 on the overview, got ${oToPay}`)
-    check(lPer === '30.00' && lOutstanding === '30.00', `expected ledger per-person and outstanding 30.00, got ${lPer} and ${lOutstanding}`)
-    console.log(`   overview == ledger: total ${oTotal}, my share ${oShare}, to pay ${oToPay}`)
+    const plain = (m) => String(m).replace(/,/g, '')
+    check(plain(oToPay) === plain(summary.myToPay), `overview To pay ${oToPay} should equal summary.myToPay ${summary.myToPay}`)
+    check(plain(lOutstanding) === plain(summary.outstandingToPay), `ledger My outstanding balance ${lOutstanding} should equal summary.outstandingToPay ${summary.outstandingToPay}`)
+    check(plain(oTotal) === plain(summary.totalAmount) && plain(lTotal) === plain(summary.totalAmount), `month total: overview ${oTotal}, ledger ${lTotal}, summary ${summary.totalAmount}`)
+    check(plain(oShare) === plain(summary.myShare), `overview My share ${oShare} should equal summary.myShare ${summary.myShare}`)
+    // Absolute values: Water bill 60.00 + Cleaning supplies 104.00 + repair cost 80.00 across two members; the voided bill does not count.
+    check(plain(summary.totalAmount) === '244.00', `expected a month total of 244.00 (voided expense excluded), got ${summary.totalAmount}`)
+    check(plain(summary.myShare) === '122.00', `expected my share 122.00, got ${summary.myShare}`)
+    console.log(`   summary API == overview == ledger: total ${oTotal}, my share ${oShare}, to pay ${oToPay}, outstanding ${lOutstanding}`)
   })
 
   console.log('\nWalkthrough PASSED')

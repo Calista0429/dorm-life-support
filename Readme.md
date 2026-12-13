@@ -9,7 +9,7 @@ Tongshe is a shared-expense app for people who live in the same dorm room. Roomm
 | Phase | Scope | State |
 | --- | --- | --- |
 | 1 | Accounts and room invites, shared expenses with equal or custom splits, share confirmation and disputes, receipts, recording and verifying offline payments, voiding and copying expenses, overview and ledger | Done |
-| 2 | Shared purchases, repair requests and technician workflow | Planned |
+| 2 | Shared purchases (expenses with item lines and a purchases page), repair tickets (board, report form with photos, status steps, reopen and accept) and repair costs linked to tickets | Done |
 | 3 | Notifications and further room features | Planned |
 
 ## Architecture
@@ -106,7 +106,7 @@ cd web && npx vitest --run && npm run build && npm run lint
 
 ### End-to-end walkthrough
 
-`npm run walkthrough` (in `web/`) drives the whole two-roommate flow in a real browser through Playwright: invite, join, add an expense with a receipt, confirm, record a payment, verify, edit, void, copy, a stale-tab conflict, and a cross-check of the overview against the ledger. It asserts at every step and exits non-zero on the first failure. Screenshots go to `web/.walkthrough/` (override with `WALKTHROUGH_OUT`).
+`npm run walkthrough` (in `web/`) drives the whole two-roommate flow in a real browser through Playwright: invite, join, add an expense with a receipt, confirm, record a payment, verify, edit, void, copy, a stale-tab conflict, a shared purchase with three items, a repair ticket from report to accepted (progress, reopen, linked repair cost, no withdraw once completed), and a cross-check of the overview and ledger numbers against `GET /api/rooms/{id}/expenses/summary`. It asserts at every step and exits non-zero on the first failure. Screenshots go to `web/.walkthrough/` (override with `WALKTHROUGH_OUT`).
 
 It needs the real stack, not mocks:
 
