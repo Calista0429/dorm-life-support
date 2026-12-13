@@ -4,7 +4,7 @@
 //
 // Prerequisites: backend on :8080 with first-run bootstrap (admin Lin Xiao / lin / password123, Qinghe Residence,
 // Building 3, room 602) on an EMPTY database and profile `local-storage`; `npm run dev` serving the web app.
-// The script registers Zhou through an invite, so it can run only once per fresh database. See the README.
+// The script registers Zhou through an invite (and later makes him leave, rejoin and reset his password), so it can run only once per fresh database. See the README.
 //
 // Env: WALKTHROUGH_BASE_URL (default http://localhost:5173), WALKTHROUGH_OUT (default web/.walkthrough),
 //      WALKTHROUGH_LIN_ACCOUNT / WALKTHROUGH_LIN_PASSWORD (default lin / password123).
@@ -95,6 +95,32 @@ async function expectLinShare(page, when) {
   check(!/Pending|Awaiting/.test(`${confirmation} ${payment}`), `Lin's share ${when} should have no pending badge`)
 }
 
+/** The debtor confirms their share (if still needed) and records the payment; the payer then verifies it. */
+async function settleShare(debtorPage, payerPage, roomId, expenseId, debtorName) {
+  await debtorPage.goto(`${BASE}/rooms/${roomId}/expenses/${expenseId}`)
+  await see('the Member shares table', debtorPage.getByRole('table', { name: 'Member shares' }).waitFor({ state: 'visible', timeout: TIMEOUT }))
+  const confirm = debtorPage.getByRole('button', { name: /Confirm my .*share/ })
+  if ((await confirm.count()) > 0) {
+    await confirm.click()
+    await see('a Confirmed share badge', debtorPage.getByText('Confirmed', { exact: true }).first().waitFor({ state: 'visible', timeout: TIMEOUT }))
+  }
+  await debtorPage.getByRole('link', { name: 'Record payment' }).click()
+  await onUrl(debtorPage, new RegExp(`/expenses/${expenseId}/pay`))
+  await debtorPage.getByRole('checkbox').click()
+  await debtorPage.getByRole('button', { name: 'Submit payment record' }).click()
+  await onUrl(debtorPage, new RegExp(`/expenses/${expenseId}/paid`))
+  await payerPage.goto(`${BASE}/rooms/${roomId}/expenses/${expenseId}`)
+  await payerPage.getByRole('button', { name: new RegExp(`Verify received from ${debtorName}`) }).click()
+  await see('Settled on the share table', payerPage.getByRole('table', { name: 'Member shares' }).getByText('Settled').first().waitFor({ state: 'visible', timeout: TIMEOUT }))
+}
+
+/** Opens the "⋯" menu on a member's row and picks an action. */
+async function memberAction(page, roomId, memberName, action) {
+  await page.goto(`${BASE}/rooms/${roomId}/members`)
+  await page.getByRole('button', { name: `Actions for ${memberName}` }).click()
+  await page.getByRole('button', { name: action, exact: true }).click()
+}
+
 const moneyIn = (text, re) => text.match(re)?.[1]
 
 let browser
@@ -124,6 +150,8 @@ try {
   let inviteCode
   let purchaseExpenseId
   let repairId
+  let waterId
+  let costId
 
   await step(1, 'Lin signs in, opens Room & members and generates an invite', async () => {
     roomId = await login(linPage, LIN)
@@ -258,6 +286,7 @@ try {
 
   await step(8, 'A stale tab shows "Expense updated"', async () => {
     const id = await addExpense(zhouPage, roomId, { title: 'Water bill', amount: '60.00' })
+    waterId = id
     const detail = `${BASE}/rooms/${roomId}/expenses/${id}`
     const stale = await lin.newPage()
     const fresh = await lin.newPage()
@@ -372,7 +401,7 @@ try {
     await shot(zhouPage, '11g-repair-cost-form')
     await zhouPage.getByRole('button', { name: 'Request confirmation' }).click()
     await onUrl(zhouPage, /\/expenses\/\d+\/created/)
-    const costId = Number(new URL(zhouPage.url()).pathname.match(/expenses\/(\d+)\/created/)[1])
+    costId = Number(new URL(zhouPage.url()).pathname.match(/expenses\/(\d+)\/created/)[1])
     // 8. The expense detail shows the link.
     await zhouPage.goto(`${BASE}/rooms/${roomId}/expenses/${costId}`)
     await visible(zhouPage, 'Linked repair R-')
@@ -384,6 +413,85 @@ try {
     await shot(linPage, '11i-repair-detail-linked')
     // 10. Withdrawing a completed ticket is not offered.
     check((await linPage.getByRole('button', { name: 'Withdraw ticket' }).count()) === 0, 'Lin should no longer be able to withdraw a completed ticket')
+  })
+
+  await step(11, 'members: leave is blocked until settled, rejoin, password reset, admin handover', async () => {
+    const NEW_PASSWORD = 'newpassword456'
+    // 1. Lin records "Snacks" 20.00, split equally (10.00 each); Lin is the payer.
+    const snacksId = await addExpense(linPage, roomId, { title: 'Snacks', amount: '20.00' })
+    // 2. Zhou tries to leave: the blockers dialog lists Snacks, and its link opens the expense.
+    await zhouPage.goto(`${BASE}/rooms/${roomId}/members`)
+    await zhouPage.getByRole('button', { name: 'Leave room' }).click()
+    const dialog = zhouPage.getByRole('dialog')
+    await see("the \"You can't leave yet\" dialog", dialog.getByText("You can't leave yet").waitFor({ state: 'visible', timeout: TIMEOUT }))
+    await see('Settle these first:', dialog.getByText('Settle these first:').waitFor({ state: 'visible', timeout: TIMEOUT }))
+    const snacksLink = dialog.getByRole('link', { name: /^Snacks: / })
+    await see('a Snacks blocker link', snacksLink.waitFor({ state: 'visible', timeout: TIMEOUT }))
+    const snacksText = (await snacksLink.innerText()).trim()
+    check(snacksText === 'Snacks: ¥ 10.00 not paid yet', `the Snacks blocker should read "Snacks: ¥ 10.00 not paid yet", got "${snacksText}"`)
+    check((await dialog.getByRole('link', { name: /^Water bill/ }).innerText()).includes('roommates still owe ¥ 30.00'), 'Zhou paid the Water bill, so it should list what roommates still owe (¥ 30.00)')
+    await shot(zhouPage, '12a-leave-blocked')
+    await snacksLink.click()
+    await onUrl(zhouPage, new RegExp(`/rooms/${roomId}/expenses/${snacksId}$`))
+    // 3. Everything Zhou is part of gets settled: Snacks (Zhou pays Lin) and the three expenses Zhou paid for (Lin pays Zhou).
+    await settleShare(zhouPage, linPage, roomId, snacksId, 'Zhou Yu')
+    for (const id of [waterId, purchaseExpenseId, costId]) await settleShare(linPage, zhouPage, roomId, id, 'Lin Xiao')
+    // 4. Zhou leaves and lands on /join.
+    await zhouPage.goto(`${BASE}/rooms/${roomId}/members`)
+    await zhouPage.getByRole('button', { name: 'Leave room' }).click()
+    const confirmLeave = zhouPage.getByRole('dialog')
+    await see('the Leave Room 602? confirmation', confirmLeave.getByText('Leave Room 602?').waitFor({ state: 'visible', timeout: TIMEOUT }))
+    await shot(zhouPage, '12b-leave-confirm')
+    await confirmLeave.getByRole('button', { name: 'Leave room' }).click()
+    await onUrl(zhouPage, /\/join/)
+    await shot(zhouPage, '12c-left')
+    // 5. Lin re-invites Zhou, and Zhou rejoins while signed in.
+    await linPage.goto(`${BASE}/rooms/${roomId}/members`)
+    await linPage.getByRole('button', { name: 'Invite a roommate' }).click()
+    const code = linPage.locator('code[aria-label^="Invite code "]')
+    await see('an invite code in the dialog', code.waitFor({ state: 'visible', timeout: TIMEOUT }))
+    const reinvite = (await code.textContent()).trim()
+    await linPage.keyboard.press('Escape')
+    await zhouPage.goto(`${BASE}/join?code=${reinvite}`)
+    await zhouPage.getByRole('button', { name: 'Join Room 602' }).click()
+    await onUrl(zhouPage, new RegExp(`/rooms/${roomId}`))
+    // 6. Lin resets Zhou's password and reads the temporary password from the dialog.
+    await memberAction(linPage, roomId, 'Zhou Yu', 'Reset password')
+    const resetDialog = linPage.getByRole('dialog')
+    await resetDialog.getByRole('button', { name: 'Reset password' }).click()
+    await see("the temporary password dialog", resetDialog.getByText('Temporary password for Zhou Yu').waitFor({ state: 'visible', timeout: TIMEOUT }))
+    const tempBox = resetDialog.locator('code')
+    const temporary = (await tempBox.innerText()).trim()
+    check(temporary.length >= 8, `the temporary password should be at least 8 characters, got "${temporary}"`)
+    await visible(linPage, "Send it to Zhou Yu in WeChat. It won't be shown again.")
+    await shot(linPage, '12d-temporary-password')
+    await resetDialog.getByRole('button', { name: 'Done' }).click()
+    // 7. Zhou signs in with it and is sent to the forced page.
+    await zhouPage.evaluate(() => localStorage.removeItem('tongshe.token'))
+    await zhouPage.goto(`${BASE}/login`)
+    await zhouPage.getByLabel('Account').fill(ZHOU.account)
+    await zhouPage.getByLabel('Password').fill(temporary)
+    await zhouPage.getByRole('button', { name: 'Sign in to your room' }).click()
+    await onUrl(zhouPage, /\/change-password/)
+    await see('the Set a new password heading', zhouPage.getByRole('heading', { name: 'Set a new password' }).waitFor({ state: 'visible', timeout: TIMEOUT }))
+    await shot(zhouPage, '12e-forced-change')
+    // 8. Zhou saves a new password and lands on the overview.
+    await zhouPage.getByLabel('New password', { exact: true }).fill(NEW_PASSWORD)
+    await zhouPage.getByLabel('Confirm new password').fill(NEW_PASSWORD)
+    await zhouPage.getByRole('button', { name: 'Save and continue' }).click()
+    await onUrl(zhouPage, new RegExp(`/rooms/${roomId}$`))
+    await visible(zhouPage, "today's tasks")
+    // 9. Lin makes Zhou admin, then Zhou makes Lin admin again.
+    await memberAction(linPage, roomId, 'Zhou Yu', 'Make admin')
+    await linPage.getByRole('dialog').getByRole('button', { name: 'Make admin' }).click()
+    await see('Lin no longer seeing the member menu', linPage.getByRole('button', { name: 'Actions for Zhou Yu' }).waitFor({ state: 'detached', timeout: TIMEOUT }))
+    await shot(linPage, '12f-lin-demoted')
+    await memberAction(zhouPage, roomId, 'Lin Xiao', 'Make admin')
+    await zhouPage.getByRole('dialog').getByRole('button', { name: 'Make admin' }).click()
+    await see('Zhou no longer seeing the member menu', zhouPage.getByRole('button', { name: 'Actions for Lin Xiao' }).waitFor({ state: 'detached', timeout: TIMEOUT }))
+    await linPage.goto(`${BASE}/rooms/${roomId}/members`)
+    await see('Lin seeing the member menu again', linPage.getByRole('button', { name: 'Actions for Zhou Yu' }).waitFor({ state: 'visible', timeout: TIMEOUT }))
+    await shot(linPage, '12g-lin-admin-again')
   })
 
   await step('cross-check', 'Overview and ledger numbers agree with the summary API', async () => {
@@ -413,9 +521,9 @@ try {
     check(plain(lOutstanding) === plain(summary.outstandingToPay), `ledger My outstanding balance ${lOutstanding} should equal summary.outstandingToPay ${summary.outstandingToPay}`)
     check(plain(oTotal) === plain(summary.totalAmount) && plain(lTotal) === plain(summary.totalAmount), `month total: overview ${oTotal}, ledger ${lTotal}, summary ${summary.totalAmount}`)
     check(plain(oShare) === plain(summary.myShare), `overview My share ${oShare} should equal summary.myShare ${summary.myShare}`)
-    // Absolute values: Water bill 60.00 + Cleaning supplies 104.00 + repair cost 80.00 across two members; the voided bill does not count.
-    check(plain(summary.totalAmount) === '244.00', `expected a month total of 244.00 (voided expense excluded), got ${summary.totalAmount}`)
-    check(plain(summary.myShare) === '122.00', `expected my share 122.00, got ${summary.myShare}`)
+    // Absolute values: Water bill 60.00 + Cleaning supplies 104.00 + repair cost 80.00 + Snacks 20.00 across two members; the voided bill does not count.
+    check(plain(summary.totalAmount) === '264.00', `expected a month total of 264.00 (voided expense excluded), got ${summary.totalAmount}`)
+    check(plain(summary.myShare) === '132.00', `expected my share 132.00, got ${summary.myShare}`)
     console.log(`   summary API == overview == ledger: total ${oTotal}, my share ${oShare}, to pay ${oToPay}, outstanding ${lOutstanding}`)
   })
 

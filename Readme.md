@@ -10,7 +10,11 @@ Tongshe is a shared-expense app for people who live in the same dorm room. Roomm
 | --- | --- | --- |
 | 1 | Accounts and room invites, shared expenses with equal or custom splits, share confirmation and disputes, receipts, recording and verifying offline payments, voiding and copying expenses, overview and ledger | Done |
 | 2 | Shared purchases (expenses with item lines and a purchases page), repair tickets (board, report form with photos, status steps, reopen and accept) and repair costs linked to tickets | Done |
-| 3 | Notifications and further room features | Planned |
+| 3 | Member management (leave, remove, admin handover, password reset): done. Notifications and further room features: planned | In progress |
+
+## Members
+
+A member can leave a room, and the admin can remove another member, only once that person has nothing open: no share they still owe or have paid but not had verified, and no money roommates still owe or have yet to be verified on expenses they paid or recorded. If something is open, the dialog lists those expenses with links, and the server refuses with `MEMBER_NOT_SETTLED`. Past shares and confirmations are kept. The admin cannot leave without handing over: "Make admin" turns another member into the admin and the current admin into a member. An admin can reset a roommate's password: the app shows a temporary password once, the admin sends it in WeChat, and the roommate is signed out everywhere and must choose a new password after signing in with it.
 
 ## Architecture
 
@@ -106,7 +110,7 @@ cd web && npx vitest --run && npm run build && npm run lint
 
 ### End-to-end walkthrough
 
-`npm run walkthrough` (in `web/`) drives the whole two-roommate flow in a real browser through Playwright: invite, join, add an expense with a receipt, confirm, record a payment, verify, edit, void, copy, a stale-tab conflict, a shared purchase with three items, a repair ticket from report to accepted (progress, reopen, linked repair cost, no withdraw once completed), and a cross-check of the overview and ledger numbers against `GET /api/rooms/{id}/expenses/summary`. It asserts at every step and exits non-zero on the first failure. Screenshots go to `web/.walkthrough/` (override with `WALKTHROUGH_OUT`).
+`npm run walkthrough` (in `web/`) drives the whole two-roommate flow in a real browser through Playwright: invite, join, add an expense with a receipt, confirm, record a payment, verify, edit, void, copy, a stale-tab conflict, a shared purchase with three items, a repair ticket from report to accepted (progress, reopen, linked repair cost, no withdraw once completed), member management (leave blocked by open expenses, settle, leave, rejoin through a new invite, admin password reset with a forced password change, and a round trip of the admin role), and a cross-check of the overview and ledger numbers against `GET /api/rooms/{id}/expenses/summary`. It asserts at every step and exits non-zero on the first failure. Screenshots go to `web/.walkthrough/` (override with `WALKTHROUGH_OUT`).
 
 It needs the real stack, not mocks:
 
