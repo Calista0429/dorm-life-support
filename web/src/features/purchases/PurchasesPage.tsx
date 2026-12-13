@@ -2,6 +2,7 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { usePurchases } from '../../api/hooks/usePurchases'
 import { StateCard } from '../../components/states/StateCard'
 import { Button, buttonClass } from '../../components/ui/Button'
+import { Pagination } from '../../components/ui/Pagination'
 import { Panel } from '../../components/ui/Panel'
 import { PurchaseCard } from './PurchaseCard'
 
@@ -28,9 +29,6 @@ export function PurchasesPage() {
     return <div role="status" aria-label="Loading purchases" className="h-[400px] animate-pulse rounded-panel bg-gray" />
 
   const { total, records } = list.data
-  const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE))
-  const from = (page - 1) * PAGE_SIZE + 1
-  const count = total <= PAGE_SIZE ? `${total} ${total === 1 ? 'purchase' : 'purchases'}` : `Showing ${from}–${Math.min(page * PAGE_SIZE, total)} of ${total}`
 
   return (
     <div>
@@ -61,22 +59,7 @@ export function PurchasesPage() {
               <PurchaseCard key={p.expenseId} roomId={roomId} purchase={p} />
             ))}
           </div>
-          <div className="flex items-center justify-between pt-6">
-            <p className="text-[13px] leading-5 text-muted">{count}</p>
-            <nav aria-label="Pagination" className="flex items-center gap-3">
-              {page > 1 && (
-                <Button variant="secondary" className="h-9! w-[72px] text-[13px] font-normal text-muted" onClick={() => goTo(page - 1)}>
-                  Previous
-                </Button>
-              )}
-              <span aria-current="page" className="inline-flex h-9 min-w-11 items-center justify-center rounded-input bg-mint text-[13px] font-bold text-green">
-                {page}
-              </span>
-              <Button variant="secondary" className="h-9! w-[72px] text-[13px] font-normal text-muted" disabled={page >= lastPage} onClick={() => goTo(page + 1)}>
-                Next
-              </Button>
-            </nav>
-          </div>
+          <Pagination page={page} total={total} pageSize={PAGE_SIZE} unit={['purchase', 'purchases']} onPage={goTo} className="pt-6" />
         </>
       )}
     </div>

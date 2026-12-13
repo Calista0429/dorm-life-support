@@ -7,6 +7,7 @@ import searchIcon from '../../assets/icons/search.svg'
 import { StateCard } from '../../components/states/StateCard'
 import { Button, buttonClass } from '../../components/ui/Button'
 import { Checkbox } from '../../components/ui/Checkbox'
+import { Pagination } from '../../components/ui/Pagination'
 import { Panel } from '../../components/ui/Panel'
 import { Tabs } from '../../components/ui/Tabs'
 import { currentMonth } from '../../lib/dates'
@@ -113,7 +114,6 @@ export function LedgerPage() {
   const newPath = `/rooms/${roomId}/expenses/new`
   const total = list.data?.total ?? 0
   const records = list.data?.records ?? []
-  const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const roomIsEmpty = probe.data?.total === 0
 
   const header = (
@@ -142,9 +142,6 @@ export function LedgerPage() {
     ) : (
       emptyLine[tab]
     )
-
-  const from = (page - 1) * PAGE_SIZE + 1
-  const count = total <= PAGE_SIZE ? `${total} ${total === 1 ? 'expense' : 'expenses'}` : `Showing ${from}–${Math.min(page * PAGE_SIZE, total)} of ${total}`
 
   return (
     <div>
@@ -198,22 +195,14 @@ export function LedgerPage() {
             <div className="mt-[26px]">
               <LedgerTable roomId={roomId} expenses={records} empty={empty} />
             </div>
-            <div className="mt-auto flex items-center justify-between px-2 pt-6 pb-7">
-              <p className="text-[13px] leading-5 text-muted">{count}</p>
-              <nav aria-label="Pagination" className="flex items-center gap-3">
-                {page > 1 && (
-                  <Button variant="secondary" className="h-9! w-[72px] text-[13px] font-normal text-muted" onClick={() => update({ page: page - 1 })}>
-                    Previous
-                  </Button>
-                )}
-                <span aria-current="page" className="inline-flex h-9 min-w-11 items-center justify-center rounded-input bg-mint text-[13px] font-bold text-green">
-                  {page}
-                </span>
-                <Button variant="secondary" className="h-9! w-[72px] text-[13px] font-normal text-muted" disabled={page >= lastPage} onClick={() => update({ page: page + 1 })}>
-                  Next
-                </Button>
-              </nav>
-            </div>
+            <Pagination
+              page={page}
+              total={total}
+              pageSize={PAGE_SIZE}
+              unit={['expense', 'expenses']}
+              onPage={(p) => update({ page: p })}
+              className="mt-auto px-2 pt-6 pb-7"
+            />
           </>
         )}
       </Panel>
