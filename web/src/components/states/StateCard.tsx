@@ -61,6 +61,13 @@ export const statePresets = {
     action: 'View latest expense',
     variant: 'soft',
   },
+  repairUpdated: {
+    icon: refreshAmberIcon,
+    title: 'This ticket was just updated',
+    lines: ['Someone else changed its status.', 'Review the latest version first.'],
+    action: 'View latest',
+    variant: 'soft',
+  },
   submitFailed: {
     icon: refreshRedIcon,
     title: 'Submission incomplete',

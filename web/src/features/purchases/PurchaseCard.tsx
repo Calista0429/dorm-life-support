@@ -2,10 +2,11 @@ import { Link } from 'react-router'
 import type { PurchaseCardVO } from '../../api/types'
 import { shortDate } from '../../lib/dates'
 import { formatMoney } from '../../lib/money'
+import { settleLine } from '../../lib/settleLine'
 
 /** One purchase: its first items, the total and how many roommates have settled (Figma 16:1583, completed style). */
 export function PurchaseCard({ roomId, purchase: p }: { roomId: number; purchase: PurchaseCardVO }) {
-  const settle = p.paymentState === 'SETTLED' ? 'All settled' : `${p.settledCount}/${p.participantCount} settled`
+  const settle = settleLine(p)
   return (
     <article aria-label={p.title} className="flex flex-col rounded-panel border border-line bg-paper px-[23px] pt-[23px] pb-[22px]">
       <h2 className="truncate text-[26px] leading-[39px] font-bold text-ink">{p.title}</h2>

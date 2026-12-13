@@ -8,6 +8,7 @@ export const keys = {
   expenses: (roomId: number, query: ExpenseListQuery = {}) => ['room', roomId, 'expenses', query] as const,
   purchases: (roomId: number, page = 1) => ['room', roomId, 'purchases', page] as const,
   repairs: (roomId: number) => ['room', roomId, 'repairs'] as const,
+  repair: (roomId: number, id: number) => ['room', roomId, 'repair', id] as const,
   repairsClosed: (roomId: number, page = 1) => ['room', roomId, 'repairs', 'closed', page] as const,
   expense: (roomId: number, id: number) => ['room', roomId, 'expense', id] as const,
   attachment: (roomId: number, id: number) => ['room', roomId, 'attachment', id] as const,

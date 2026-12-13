@@ -271,11 +271,52 @@ export interface RepairCreateDTO {
   description: string
   photoAttachmentIds: number[]
 }
-/** Only the fields the report form needs; the full detail shape arrives with the detail page. */
+export interface LinkedExpenseVO {
+  id: number
+  code: string
+  title: string
+  totalAmount: Money
+  settledCount: number
+  participantCount: number
+  paymentState: PaymentState
+}
+export interface RepairPermissionsVO {
+  canAdvance: boolean
+  canReview: boolean
+  canWithdraw: boolean
+  hasLinkedCosts: boolean
+  canAddNote: boolean
+  canEditAssignee: boolean
+  canAddPhoto: boolean
+  canRecordCost: boolean
+}
 export interface RepairDetailVO {
   id: number
   code: string
   title: string
+  location: string
+  description: string
+  status: RepairStatus
+  reporter: PersonVO
+  assigneeName: string | null
+  assigneePhone: string | null
+  createdAt: Instant
+  updatedAt: Instant
+  closedAt: Instant | null
+  photos: AttachmentVO[]
+  /** Newest first. */
+  updates: RepairUpdateVO[]
+  linkedExpenses: LinkedExpenseVO[]
+  permissions: RepairPermissionsVO
+}
+export interface RepairStatusDTO {
+  expectedStatus: RepairStatus
+  toStatus: RepairStatus
+  note?: string
+}
+export interface RepairAssigneeDTO {
+  name?: string
+  phone?: string
 }
 export interface ItemDTO {
   name: string

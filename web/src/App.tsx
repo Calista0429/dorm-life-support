@@ -7,6 +7,8 @@ import { RequireAuth } from './auth/RequireAuth'
 import { RootRedirect } from './auth/RootRedirect'
 import { ClosedRepairsPage } from './features/repairs/ClosedRepairsPage'
 import { RepairBoardPage } from './features/repairs/RepairBoardPage'
+import { RepairDetailPage } from './features/repairs/RepairDetailPage'
+import { RepairDonePage } from './features/repairs/RepairDonePage'
 import { RepairNewPage } from './features/repairs/RepairNewPage'
 import { PurchasesPage } from './features/purchases/PurchasesPage'
 import { AppShell } from './components/layout/AppShell'
@@ -61,9 +63,11 @@ export default function App() {
                   <Route path="expenses/:id" element={<ExpenseDetailPage />} />
                   <Route path="purchases" element={<PurchasesPage />} />
                   <Route path="repairs" element={<RepairBoardPage />} />
-                  {/* `new` and `closed` stay above `repairs/:id` (Task 10) so they are never read as an id. */}
+                  {/* `new` and `closed` stay above `repairs/:id` so they are never read as an id. */}
                   <Route path="repairs/new" element={<RepairNewPage />} />
                   <Route path="repairs/closed" element={<ClosedRepairsPage />} />
+                  <Route path="repairs/:id/done" element={<RepairDonePage />} />
+                  <Route path="repairs/:id" element={<RepairDetailPage />} />
                   <Route path="members" element={<MembersPage />} />
                   <Route path="*" element={<RoomPageNotFound />} />
                 </Route>
