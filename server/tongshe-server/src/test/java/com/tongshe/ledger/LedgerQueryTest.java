@@ -209,7 +209,8 @@ class LedgerQueryTest extends IntegrationTest {
         String body = json.writeValueAsString(java.util.Map.of("version", 1, "title", "Electricity", "amount", "100.00",
                 "category", "UTILITIES", "payerId", sample.zhou, "occurredOn", "2026-12-03", "splitMethod", "EQUAL",
                 "participants", List.of(java.util.Map.of("userId", sample.lin), java.util.Map.of("userId", sample.zhou),
-                        java.util.Map.of("userId", sample.chen))));
+                        java.util.Map.of("userId", sample.chen)),
+                "items", List.of()));
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .put(DesignSample.path(sample.room, "/expenses/" + sample.electricity))
                         .header("Authorization", "Bearer " + fx.tokenFor(sample.zhou))
