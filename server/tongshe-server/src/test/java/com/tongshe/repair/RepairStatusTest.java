@@ -75,20 +75,22 @@ class RepairStatusTest extends RepairTestBase {
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
-            List<Future<Integer>> results = new ArrayList<>();
+            List<Future<String>> results = new ArrayList<>();
             for (String token : List.of(zhouToken, chenToken)) {
                 results.add(pool.submit(() -> {
                     start.await();
-                    return postStatus(token, id, "ACCEPTED", "IN_PROGRESS", null).andReturn().getResponse().getStatus();
+                    var r = postStatus(token, id, "ACCEPTED", "IN_PROGRESS", null).andReturn().getResponse();
+                    return r.getStatus() == 200 ? "200"
+                            : r.getStatus() + " " + JsonPath.<String>read(r.getContentAsString(), "$.errorCode");
                 }));
             }
             start.countDown();
-            List<Integer> statuses = new ArrayList<>();
-            for (Future<Integer> f : results) {
-                statuses.add(f.get());
+            List<String> outcomes = new ArrayList<>();
+            for (Future<String> f : results) {
+                outcomes.add(f.get());
             }
-            Collections.sort(statuses);
-            assertThat(statuses).containsExactly(200, 409);
+            Collections.sort(outcomes);
+            assertThat(outcomes).containsExactly("200", "409 REPAIR_UPDATED");
         } finally {
             pool.shutdownNow();
         }
@@ -215,8 +217,9 @@ class RepairStatusTest extends RepairTestBase {
                     return createExpense(id).andReturn().getResponse().getStatus();
                 });
                 start.countDown();
-                withdraw.get();
-                link.get();
+                List<Integer> codes = new ArrayList<>(List.of(withdraw.get(), link.get()));
+                Collections.sort(codes);
+                assertThat(codes).as("iteration %d", i).containsExactly(200, 409);
             } finally {
                 pool.shutdownNow();
             }
@@ -225,6 +228,30 @@ class RepairStatusTest extends RepairTestBase {
                     "SELECT COUNT(*) FROM expense WHERE repair_id = ? AND status = 'ACTIVE'", Integer.class, id);
             assertThat("CANCELLED".equals(status) && active > 0)
                     .as("iteration %d: status=%s activeLinked=%d", i, status, active).isFalse();
+        }
+    }
+
+    @Test
+    void linkCost_vsRepairCreate_noDeadlock() throws Exception {
+        long id = createRepairId(zhouToken);
+        for (int i = 0; i < 25; i++) {
+            CountDownLatch start = new CountDownLatch(1);
+            ExecutorService pool = Executors.newFixedThreadPool(2);
+            try {
+                Future<Integer> create = pool.submit(() -> {
+                    start.await();
+                    return createRepair(chenToken, repairBody()).andReturn().getResponse().getStatus();
+                });
+                Future<Integer> link = pool.submit(() -> {
+                    start.await();
+                    return createExpense(id).andReturn().getResponse().getStatus();
+                });
+                start.countDown();
+                assertThat(create.get()).as("iteration %d repair create", i).isEqualTo(200);
+                assertThat(link.get()).as("iteration %d linked expense", i).isEqualTo(200);
+            } finally {
+                pool.shutdownNow();
+            }
         }
     }
 

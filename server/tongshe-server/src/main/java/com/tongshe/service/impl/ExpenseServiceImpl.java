@@ -111,10 +111,11 @@ public class ExpenseServiceImpl implements ExpenseService {
         ValidInput in = validate(dto);
         requireActiveMembers(roomId, in);
         requireDateAndAttachment(roomId, in);
-        requireLinkableRepair(roomId, dto.repairId());
 
         // Serialize creations per room so "read the highest code, insert the next" cannot race (R12).
+        // Lock order is room, then ticket, everywhere (repair create locks the room before reading its codes).
         roomMapper.lockById(roomId);
+        requireLinkableRepair(roomId, dto.repairId());
 
         Instant now = clock.instant();
         Expense expense = Expense.builder()
