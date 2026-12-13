@@ -62,7 +62,8 @@ export async function apiFetch<T>(path: string, opts: ApiOptions = {}): Promise<
   if (res.ok && envelope.code === 1) return envelope.data
 
   const err = new ApiError(res.status, envelope.errorCode ?? 'INTERNAL', envelope.msg ?? 'Something went wrong. Please try again')
-  if (res.status === 401 && err.errorCode !== 'LOGIN_FAILED') {
+  // A 401 for a token that is no longer the current one (e.g. a poll sent before a password change) must not sign the device out.
+  if (res.status === 401 && err.errorCode !== 'LOGIN_FAILED' && token.get() === bearer) {
     token.clear()
     window.dispatchEvent(new Event('tongshe:unauthorized'))
   }

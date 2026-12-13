@@ -63,6 +63,22 @@ describe('apiFetch', () => {
     expect(listener).toHaveBeenCalledTimes(1)
   })
 
+  it('ignores a 401 for a token that is no longer current (password changed meanwhile)', async () => {
+    token.set('old-token')
+    server.use(
+      http.get('*/api/me', () => {
+        token.set('new-token') // the password change landed while this request was in flight
+        return HttpResponse.json({ code: 0, msg: 'Please sign in again', errorCode: 'UNAUTHORIZED', data: null }, { status: 401 })
+      }),
+    )
+    const listener = vi.fn()
+    window.addEventListener('tongshe:unauthorized', listener)
+    await expect(apiFetch('/api/me')).rejects.toMatchObject({ status: 401 })
+    window.removeEventListener('tongshe:unauthorized', listener)
+    expect(token.get()).toBe('new-token')
+    expect(listener).not.toHaveBeenCalled()
+  })
+
   it('maps network and non-JSON failures to ApiError NETWORK', async () => {
     server.use(
       http.get('*/api/net', () => HttpResponse.error()),
