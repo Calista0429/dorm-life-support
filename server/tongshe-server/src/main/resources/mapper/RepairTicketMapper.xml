@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.tongshe.mapper.RepairTicketMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO repair_ticket (room_id, code, title, location, description, status, reporter_id, assignee_name,
+                                   assignee_phone, created_at, updated_at, closed_at)
+        VALUES (#{roomId}, #{code}, #{title}, #{location}, #{description}, #{status}, #{reporterId}, #{assigneeName},
+                #{assigneePhone}, #{createdAt}, #{updatedAt}, #{closedAt})
+    </insert>
+
+    <select id="findInRoom" resultType="com.tongshe.pojo.entity.RepairTicket">
+        SELECT id, room_id, code, title, location, description, status, reporter_id, assignee_name, assignee_phone, created_at, updated_at, closed_at
+        FROM repair_ticket WHERE id = #{id} AND room_id = #{roomId}
+    </select>
+
+    <select id="lockInRoom" resultType="com.tongshe.pojo.entity.RepairTicket">
+        SELECT id, room_id, code, title, location, description, status, reporter_id, assignee_name, assignee_phone, created_at, updated_at, closed_at
+        FROM repair_ticket WHERE id = #{id} AND room_id = #{roomId} FOR UPDATE
+    </select>
+
+    <update id="transition">
+        UPDATE repair_ticket SET status = #{to}, updated_at = #{updatedAt}, closed_at = #{closedAt}
+        WHERE id = #{id} AND room_id = #{roomId} AND status = #{expected}
+    </update>
+
+    <select id="maxSequence" resultType="int">
+        SELECT COALESCE(MAX(CAST(SUBSTRING(code, CHAR_LENGTH(#{prefix}) + 1) AS UNSIGNED)), 0)
+        FROM repair_ticket WHERE room_id = #{roomId} AND code LIKE CONCAT(#{prefix}, '%')
+        FOR UPDATE
+    </select>
+
+    <select id="findOpenCards" resultType="com.tongshe.pojo.entity.RepairTicket">
+        SELECT t.id, t.room_id, t.code, t.title, t.location, t.status, t.reporter_id, u.name AS reporter_name, t.assignee_name,
+               t.created_at, t.updated_at, t.closed_at,
+               EXISTS (SELECT 1 FROM expense e WHERE e.repair_id = t.id AND e.status = 'ACTIVE') AS has_linked_cost
+        FROM repair_ticket t JOIN `user` u ON u.id = t.reporter_id
+        WHERE t.room_id = #{roomId} AND t.status NOT IN ('DONE', 'CANCELLED')
+        ORDER BY t.updated_at DESC, t.id DESC
+    </select>
+
+    <select id="findDoneCards" resultType="com.tongshe.pojo.entity.RepairTicket">
+        SELECT t.id, t.room_id, t.code, t.title, t.location, t.status, t.reporter_id, u.name AS reporter_name, t.assignee_name,
+               t.created_at, t.updated_at, t.closed_at,
+               EXISTS (SELECT 1 FROM expense e WHERE e.repair_id = t.id AND e.status = 'ACTIVE') AS has_linked_cost
+        FROM repair_ticket t JOIN `user` u ON u.id = t.reporter_id
+        WHERE t.room_id = #{roomId} AND t.status = 'DONE'
+        ORDER BY t.closed_at DESC, t.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findClosedCards" resultType="com.tongshe.pojo.entity.RepairTicket">
+        SELECT t.id, t.room_id, t.code, t.title, t.location, t.status, t.reporter_id, u.name AS reporter_name, t.assignee_name,
+               t.created_at, t.updated_at, t.closed_at,
+               EXISTS (SELECT 1 FROM expense e WHERE e.repair_id = t.id AND e.status = 'ACTIVE') AS has_linked_cost
+        FROM repair_ticket t JOIN `user` u ON u.id = t.reporter_id
+        WHERE t.room_id = #{roomId} AND t.status IN ('DONE', 'CANCELLED')
+        ORDER BY t.closed_at DESC, t.id DESC
+    </select>
+</mapper>

@@ -22,4 +22,7 @@ public interface ExpenseMapper {
      * A locking read on purpose: under REPEATABLE READ a plain SELECT would use the transaction's older snapshot and miss
      * rows committed while waiting for the room lock. */
     int maxSequence(@Param("roomId") long roomId, @Param("prefix") String prefix);
+
+    /** ACTIVE expenses of the room recorded against the repair ticket, ordered by id. */
+    java.util.List<Expense> findActiveByRepair(@Param("roomId") long roomId, @Param("repairId") long repairId);
 }

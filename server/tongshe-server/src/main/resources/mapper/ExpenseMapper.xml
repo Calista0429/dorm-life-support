@@ -30,6 +30,12 @@
         UPDATE expense SET status = 'VOID', void_reason = #{reason}, updated_at = #{updatedAt} WHERE id = #{id}
     </update>
 
+    <select id="findActiveByRepair" resultType="com.tongshe.pojo.entity.Expense">
+        SELECT id, room_id, code, title, category, total_amount, payer_id, occurred_on, note, split_method, attachment_id, version, status, void_reason, repair_id, created_by, created_at, updated_at
+        FROM expense WHERE room_id = #{roomId} AND repair_id = #{repairId} AND status = 'ACTIVE'
+        ORDER BY id
+    </select>
+
     <select id="maxSequence" resultType="int">
         SELECT COALESCE(MAX(CAST(SUBSTRING(code, CHAR_LENGTH(#{prefix}) + 1) AS UNSIGNED)), 0)
         FROM expense WHERE room_id = #{roomId} AND code LIKE CONCAT(#{prefix}, '%')

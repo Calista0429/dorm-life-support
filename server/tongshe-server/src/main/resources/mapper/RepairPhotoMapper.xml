@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.tongshe.mapper.RepairPhotoMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO repair_photo (repair_id, attachment_id, created_at)
+        VALUES (#{repairId}, #{attachmentId}, #{createdAt})
+    </insert>
+
+    <select id="countByRepair" resultType="int">
+        SELECT COUNT(*) FROM repair_photo WHERE repair_id = #{repairId}
+    </select>
+
+    <select id="findAttachmentsByRepair" resultType="com.tongshe.pojo.entity.Attachment">
+        SELECT a.id, a.room_id, a.object_key, a.file_name, a.content_type, a.size, a.uploaded_by, a.created_at
+        FROM repair_photo p JOIN attachment a ON a.id = p.attachment_id
+        WHERE p.repair_id = #{repairId}
+        ORDER BY p.id
+    </select>
+</mapper>

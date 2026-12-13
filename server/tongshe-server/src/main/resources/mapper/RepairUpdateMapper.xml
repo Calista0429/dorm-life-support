@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.tongshe.mapper.RepairUpdateMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO repair_update (room_id, repair_id, actor_id, from_status, to_status, note, created_at)
+        VALUES (#{roomId}, #{repairId}, #{actorId}, #{fromStatus}, #{toStatus}, #{note}, #{createdAt})
+    </insert>
+
+    <select id="findByRepair" resultType="com.tongshe.pojo.entity.RepairUpdate">
+        SELECT r.id, r.room_id, r.repair_id, r.actor_id, u.name AS actor_name, r.from_status, r.to_status, r.note, r.created_at
+        FROM repair_update r JOIN `user` u ON u.id = r.actor_id
+        WHERE r.repair_id = #{repairId}
+        ORDER BY r.created_at DESC, r.id DESC
+    </select>
+
+    <select id="findLatestNote" resultType="com.tongshe.pojo.entity.RepairUpdate">
+        SELECT r.id, r.room_id, r.repair_id, t.title AS repair_title, r.actor_id, u.name AS actor_name, r.note, r.created_at
+        FROM repair_update r
+        JOIN `user` u ON u.id = r.actor_id
+        JOIN repair_ticket t ON t.id = r.repair_id
+        WHERE r.room_id = #{roomId} AND r.note IS NOT NULL
+        ORDER BY r.created_at DESC, r.id DESC
+        LIMIT 1
+    </select>
+</mapper>
