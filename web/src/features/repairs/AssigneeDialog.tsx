@@ -8,33 +8,33 @@ import { Input } from '../../components/ui/Input'
 const MAX = 20
 
 /** Who is doing the repair. The technician has no account, so any roommate can write this down. */
-export function AssigneeDialog({
-  open,
-  onOpenChange,
-  name: initialName,
-  phone: initialPhone,
-  onSave,
-}: {
+export function AssigneeDialog(props: Props) {
+  // Mounted only while open, so every opening starts from the ticket's current values.
+  return props.open ? <AssigneeForm {...props} /> : null
+}
+
+type Props = {
   open: boolean
   onOpenChange: (open: boolean) => void
   name: string | null
   phone: string | null
   onSave: (v: { name: string; phone: string }) => Promise<void>
-}) {
+}
+
+function AssigneeForm({
+  open,
+  onOpenChange,
+  name: initialName,
+  phone: initialPhone,
+  onSave,
+}: Props) {
   const [name, setName] = useState(initialName ?? '')
   const [phone, setPhone] = useState(initialPhone ?? '')
   const [error, setError] = useState<string>()
   const [pending, setPending] = useState(false)
 
   const tooLong = name.trim().length > MAX || phone.trim().length > MAX
-  const change = (next: boolean) => {
-    if (next) {
-      setName(initialName ?? '')
-      setPhone(initialPhone ?? '')
-      setError(undefined)
-    }
-    onOpenChange(next)
-  }
+  const change = (next: boolean) => onOpenChange(next)
   const save = async () => {
     if (tooLong || pending) return
     setPending(true)

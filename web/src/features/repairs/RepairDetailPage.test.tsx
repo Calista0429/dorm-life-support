@@ -152,8 +152,10 @@ describe('RepairDetailPage', () => {
   it('Accept repair navigates to /repairs/:id/done', async () => {
     const user = setup()
     capture('status', () => detail('DONE'))
-    renderDetail(detail('REVIEW', { permissions: { ...OPEN, canAdvance: false, canReview: true } }))
-    await user.click(await screen.findByRole('button', { name: 'Accept repair' }))
+    const { set } = renderDetail(detail('REVIEW', { permissions: { ...OPEN, canAdvance: false, canReview: true } }))
+    const accept = await screen.findByRole('button', { name: 'Accept repair' })
+    set(detail('DONE')) // what the server now serves; the done page only shows for a DONE ticket
+    await user.click(accept)
     expect(await heading('Repair complete')).toBeInTheDocument()
     expect(screen.getByText('Ticket R-202612-003 is closed. Its history stays in your room.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to repair board' })).toHaveAttribute('href', '/rooms/1/repairs')
@@ -170,6 +172,17 @@ describe('RepairDetailPage', () => {
     await user.click(screen.getByRole('button', { name: 'View latest' }))
     expect(await heading('Wang is working on it')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'This ticket was just updated' })).not.toBeInTheDocument()
+  })
+
+  it('409 on Accept repair shows the card and does not navigate to the done page', async () => {
+    const user = setup()
+    capture('status', () => fail(409, 'REPAIR_UPDATED', 'This ticket was just updated'))
+    renderDetail(detail('REVIEW', { permissions: { ...OPEN, canAdvance: false, canReview: true } }))
+    await user.click(await screen.findByRole('button', { name: 'Accept repair' }))
+    expect(await heading('This ticket was just updated')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'One less thing to worry about.' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('url')).not.toBeInTheDocument() // still on the detail route
+    expect(screen.getByRole('heading', { name: 'Leaking balcony tap' })).toBeInTheDocument()
   })
 
   it('Withdraw is hidden for a roommate who is not the reporter or an admin', async () => {
@@ -252,6 +265,21 @@ describe('RepairDetailPage', () => {
     expect(await screen.findByText('13800000000')).toBeInTheDocument()
   })
 
+  it('assignee dialog drops discarded text when reopened', async () => {
+    const user = setup()
+    renderDetail(detail('IN_PROGRESS', { assigneeName: 'Wang', assigneePhone: '138' }))
+    await user.click(await screen.findByRole('button', { name: 'Edit assignee' }))
+    let dialog = within(await screen.findByRole('dialog'))
+    await user.type(dialog.getByLabelText('Name'), ' Extra')
+    expect(dialog.getByLabelText('Name')).toHaveValue('Wang Extra')
+    await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Edit assignee' }))
+    dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByLabelText('Name')).toHaveValue('Wang')
+    expect(dialog.getByLabelText('Phone')).toHaveValue('138')
+  })
+
   it('Add photo uploads then attaches the photo', async () => {
     const user = setup()
     const calls = capture('photos', () => detail('IN_PROGRESS'))
@@ -324,5 +352,31 @@ describe('RepairDonePage', () => {
     expect(screen.getByText('Leaking balcony tap accepted. Room progress is up to date.')).toBeInTheDocument()
     expect(screen.getByText('Ticket R-202612-003 is closed. Its history stays in your room.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to repair board' })).toBeInTheDocument()
+  })
+})
+
+describe('RepairDonePage guards', () => {
+  const renderDone = () =>
+    renderApp(
+      <Routes>
+        <Route path="repairs/:id/done" element={<RepairDonePage />} />
+        <Route path="repairs/:id" element={<p>Detail page</p>} />
+        <Route path="*" element={<p>Fallback</p>} />
+      </Routes>,
+      { route: '/rooms/1/repairs/7/done' },
+    )
+
+  it('sends a ticket that is not DONE back to its detail page', async () => {
+    server.use(http.get('*/api/rooms/1/repairs/7', () => ok(detail('IN_PROGRESS'))))
+    renderDone()
+    expect(await screen.findByText('Detail page')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Repair complete' })).not.toBeInTheDocument()
+  })
+
+  it('shows the not-found state for a missing ticket', async () => {
+    server.use(http.get('*/api/rooms/1/repairs/7', () => fail(404, 'NOT_FOUND', 'Not found')))
+    renderDone()
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
   })
 })

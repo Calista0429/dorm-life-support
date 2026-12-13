@@ -47,11 +47,15 @@ export function RepairActions({
   const noteKey = useRef<{ text: string; key: string }>({ text: '', key: newUuid() })
 
   /** A stale ticket is handled here; anything else is thrown to the caller to show. */
-  const move = async (to: RepairStatus, reason?: string) => {
+  const move = async (to: RepairStatus, reason?: string): Promise<boolean> => {
     try {
       await changeStatus.mutateAsync({ expectedStatus: repair.status, toStatus: to, ...(reason ? { note: reason } : {}) })
+      return true
     } catch (e) {
-      if (e instanceof ApiError && e.errorCode === 'REPAIR_UPDATED') return onStale()
+      if (e instanceof ApiError && e.errorCode === 'REPAIR_UPDATED') {
+        onStale()
+        return false
+      }
       throw e
     }
   }
@@ -60,8 +64,8 @@ export function RepairActions({
     busy.current = true
     setActionError(undefined)
     try {
-      await move(to)
-      if (to === 'DONE') void navigate(`/rooms/${roomId}/repairs/${repair.id}/done`)
+      const applied = await move(to)
+      if (applied && to === 'DONE') void navigate(`/rooms/${roomId}/repairs/${repair.id}/done`)
     } catch (e) {
       setActionError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again')
     } finally {
@@ -159,7 +163,7 @@ export function RepairActions({
         description="Say what is still wrong. The ticket goes back to in progress."
         submitLabel="Reopen"
         fallbackFocus={heading}
-        onSubmit={(reason) => move('IN_PROGRESS', reason)}
+        onSubmit={async (reason) => void (await move('IN_PROGRESS', reason))}
       />
       <ReasonDialog
         open={withdrawOpen}
@@ -169,7 +173,7 @@ export function RepairActions({
         submitLabel="Withdraw"
         destructive
         fallbackFocus={heading}
-        onSubmit={(reason) => move('CANCELLED', reason)}
+        onSubmit={async (reason) => void (await move('CANCELLED', reason))}
       />
     </div>
   )

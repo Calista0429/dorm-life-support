@@ -1,20 +1,27 @@
-import { Link, useParams } from 'react-router'
+import { Link, Navigate, useParams } from 'react-router'
 import { useRepair } from '../../api/hooks/useRepair'
 import checkIcon from '../../assets/icons/check-large.svg'
+import { RoomPageNotFound } from '../../components/states/RoomPageNotFound'
 import { StateCard } from '../../components/states/StateCard'
 import { buttonClass } from '../../components/ui/Button'
 import { Panel } from '../../components/ui/Panel'
-import { parseId } from '../../lib/ids'
+import { isNotFound, parseId } from '../../lib/ids'
 
 /** Shown after the reporter accepts the repair (Figma 16:2342). */
 export function RepairDonePage() {
   const params = useParams()
   const roomId = Number(params.roomId)
   const id = parseId(params.id)
-  const { data: repair, isError, refetch } = useRepair(roomId, id, { enabled: !Number.isNaN(id) })
+  const { data: repair, error, isError, refetch } = useRepair(roomId, id, { enabled: !Number.isNaN(id) })
 
-  if (Number.isNaN(id) || (isError && !repair)) return <StateCard preset="loadFailed" onAction={() => void refetch()} />
+  if (Number.isNaN(id)) return <RoomPageNotFound />
+  if (isError && !repair) {
+    if (isNotFound(error)) return <RoomPageNotFound />
+    return <StateCard preset="loadFailed" onAction={() => void refetch()} />
+  }
   if (!repair) return <div role="status" aria-label="Loading ticket" className="h-[530px] animate-pulse rounded-panel bg-gray" />
+  // Only an accepted repair has a done page; anything else goes back to its ticket.
+  if (repair.status !== 'DONE') return <Navigate to={`/rooms/${roomId}/repairs/${repair.id}`} replace />
 
   return (
     <div>
