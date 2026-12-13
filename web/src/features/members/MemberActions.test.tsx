@@ -230,6 +230,8 @@ describe('member actions', () => {
       expect(JSON.stringify(queryClient.getQueryCache().getAll().map((q) => q.state.data))).not.toContain('Ab3dEf7hJk')
       await user.click(within(result).getByRole('button', { name: 'Done' }))
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      const mutations = queryClient.getMutationCache().getAll()
+      expect(JSON.stringify(mutations.map((m) => [m.state.data, m.state.variables]))).not.toContain('Ab3dEf7hJk')
       await openReset(user)
       expect(await screen.findByRole('dialog', { name: "Reset Zhou Yu's password?" })).toBeInTheDocument()
       expect(screen.queryByText('Ab3dEf7hJk')).not.toBeInTheDocument()

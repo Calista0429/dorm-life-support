@@ -1,43 +1,53 @@
-import { useEffect, useRef, useState } from 'react'
-import { useMemberActions } from '../../api/hooks/useMemberActions'
-import type { MemberVO } from '../../api/types'
-import { Button } from '../../components/ui/Button'
-import { Dialog } from '../../components/ui/Dialog'
-import { useToast } from '../../components/ui/Toast'
+import { useEffect, useRef, useState } from "react";
+import { useMemberActions } from "../../api/hooks/useMemberActions";
+import type { MemberVO } from "../../api/types";
+import { Button } from "../../components/ui/Button";
+import { Dialog } from "../../components/ui/Dialog";
+import { useToast } from "../../components/ui/Toast";
 
 /**
  * Two steps: confirm, then show the temporary password once. The password lives only in this component's state
  * (taken from the mutation result), so closing the dialog, which unmounts it, drops it.
  */
-export function ResetPasswordDialog({ roomId, member, onClose }: { roomId: number; member: MemberVO; onClose: () => void }) {
-  const toast = useToast()
-  const { resetPassword } = useMemberActions(roomId)
-  const [password, setPassword] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
+export function ResetPasswordDialog({
+  roomId,
+  member,
+  onClose,
+}: {
+  roomId: number;
+  member: MemberVO;
+  onClose: () => void;
+}) {
+  const toast = useToast();
+  const { resetPassword } = useMemberActions(roomId);
+  const [password, setPassword] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   function reset() {
-    resetPassword.mutate(member.userId, {
-      onSuccess: (res) => {
-        setPassword(res.temporaryPassword)
-        resetPassword.reset() // keep the plain text out of the mutation cache
+    resetPassword.mutate(
+      { userId: member.userId, onPassword: setPassword },
+      {
+        onError: (e) => toast({ title: e.message, tone: "error" }),
       },
-      onError: (e) => toast({ title: e.message, tone: 'error' }),
-    })
+    );
   }
 
   async function copy() {
-    if (!password) return
+    if (!password) return;
     try {
-      await navigator.clipboard.writeText(password)
+      await navigator.clipboard.writeText(password);
     } catch {
-      toast({ title: "Couldn't copy. Select the password and copy it manually.", tone: 'error' })
-      return
+      toast({
+        title: "Couldn't copy. Select the password and copy it manually.",
+        tone: "error",
+      });
+      return;
     }
-    setCopied(true)
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => setCopied(false), 2000)
+    setCopied(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), 2000);
   }
 
   if (password === null) {
@@ -49,7 +59,11 @@ export function ResetPasswordDialog({ roomId, member, onClose }: { roomId: numbe
         description="They'll be signed out everywhere and must choose a new password after signing in with a temporary one."
         footer={
           <>
-            <Button variant="secondary" disabled={resetPassword.isPending} onClick={onClose}>
+            <Button
+              variant="secondary"
+              disabled={resetPassword.isPending}
+              onClick={onClose}
+            >
               Cancel
             </Button>
             <Button loading={resetPassword.isPending} onClick={reset}>
@@ -58,7 +72,7 @@ export function ResetPasswordDialog({ roomId, member, onClose }: { roomId: numbe
           </>
         }
       />
-    )
+    );
   }
   return (
     <Dialog
@@ -69,11 +83,13 @@ export function ResetPasswordDialog({ roomId, member, onClose }: { roomId: numbe
       footer={<Button onClick={onClose}>Done</Button>}
     >
       <div className="flex items-center gap-3">
-        <code className="flex-1 rounded-input bg-mint px-4 py-3 text-center font-mono text-[22px] font-bold tracking-[0.15em] text-green select-all">{password}</code>
+        <code className="flex-1 rounded-input bg-mint px-4 py-3 text-center font-mono text-[22px] font-bold tracking-[0.15em] text-green select-all">
+          {password}
+        </code>
         <Button variant="secondary" onClick={() => void copy()}>
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? "Copied" : "Copy"}
         </Button>
       </div>
     </Dialog>
-  )
+  );
 }

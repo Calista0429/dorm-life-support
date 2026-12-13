@@ -26,8 +26,12 @@ export function useMemberActions(roomId: number) {
     mutationFn: (userId: number) => apiFetch<RoomVO>(`${base}/members/${userId}/make-admin`, { method: 'POST' }),
     onSuccess: refresh,
   })
+  // The temporary password goes to `onPassword` and never into the mutation result, which TanStack keeps cached.
   const resetPassword = useMutation({
-    mutationFn: (userId: number) => apiFetch<TemporaryPasswordVO>(`${base}/members/${userId}/reset-password`, { method: 'POST' }),
+    mutationFn: async ({ userId, onPassword }: { userId: number; onPassword: (password: string) => void }) => {
+      const res = await apiFetch<TemporaryPasswordVO>(`${base}/members/${userId}/reset-password`, { method: 'POST' })
+      onPassword(res.temporaryPassword)
+    },
   })
   return { leave, remove, makeAdmin, resetPassword }
 }
