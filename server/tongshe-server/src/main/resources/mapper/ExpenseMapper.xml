@@ -3,9 +3,9 @@
 <mapper namespace="com.tongshe.mapper.ExpenseMapper">
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO expense (room_id, code, title, category, total_amount, payer_id, occurred_on, note, split_method,
-                             attachment_id, version, status, void_reason, created_by, created_at, updated_at)
+                             attachment_id, version, status, void_reason, repair_id, created_by, created_at, updated_at)
         VALUES (#{roomId}, #{code}, #{title}, #{category}, #{totalAmount}, #{payerId}, #{occurredOn}, #{note},
-                #{splitMethod}, #{attachmentId}, #{version}, #{status}, #{voidReason}, #{createdBy}, #{createdAt},
+                #{splitMethod}, #{attachmentId}, #{version}, #{status}, #{voidReason}, #{repairId}, #{createdBy}, #{createdAt},
                 #{updatedAt})
     </insert>
 

@@ -9,6 +9,7 @@ import com.tongshe.mapper.ExpenseItemMapper;
 import com.tongshe.mapper.ExpenseMapper;
 import com.tongshe.mapper.ExpenseShareMapper;
 import com.tongshe.mapper.PaymentMapper;
+import com.tongshe.mapper.RepairTicketMapper;
 import com.tongshe.mapper.RoomMapper;
 import com.tongshe.mapper.RoomMemberMapper;
 import com.tongshe.mapper.UserMapper;
@@ -19,11 +20,13 @@ import com.tongshe.pojo.entity.ExpenseEvent;
 import com.tongshe.pojo.entity.ExpenseItem;
 import com.tongshe.pojo.entity.ExpenseShare;
 import com.tongshe.pojo.entity.Payment;
+import com.tongshe.pojo.entity.RepairTicket;
 import com.tongshe.pojo.entity.User;
 import com.tongshe.pojo.enums.ConfirmStatus;
 import com.tongshe.pojo.enums.EventType;
 import com.tongshe.pojo.enums.ExpenseStatus;
 import com.tongshe.pojo.enums.PaymentStatus;
+import com.tongshe.pojo.enums.RepairStatus;
 import com.tongshe.pojo.enums.SharePaymentStatus;
 import com.tongshe.pojo.enums.SplitMethod;
 import com.tongshe.pojo.vo.AttachmentVO;
@@ -32,6 +35,7 @@ import com.tongshe.pojo.vo.ExpenseDetailVO;
 import com.tongshe.pojo.vo.ItemVO;
 import com.tongshe.pojo.vo.PaymentVO;
 import com.tongshe.pojo.vo.PersonVO;
+import com.tongshe.pojo.vo.RepairRefVO;
 import com.tongshe.pojo.vo.ShareVO;
 import com.tongshe.service.AttachmentService;
 import com.tongshe.service.ExpenseService;
@@ -64,6 +68,7 @@ public class ExpenseServiceImpl implements ExpenseService {
     private final PaymentMapper paymentMapper;
     private final ExpenseEventMapper eventMapper;
     private final ExpenseItemMapper itemMapper;
+    private final RepairTicketMapper repairMapper;
     private final RoomMapper roomMapper;
     private final RoomMemberMapper memberMapper;
     private final UserMapper userMapper;
@@ -75,7 +80,8 @@ public class ExpenseServiceImpl implements ExpenseService {
     private final Clock clock;
 
     public ExpenseServiceImpl(ExpenseMapper expenseMapper, ExpenseShareMapper shareMapper, PaymentMapper paymentMapper,
-                              ExpenseEventMapper eventMapper, ExpenseItemMapper itemMapper, RoomMapper roomMapper, RoomMemberMapper memberMapper,
+                              ExpenseEventMapper eventMapper, ExpenseItemMapper itemMapper, RepairTicketMapper repairMapper,
+                              RoomMapper roomMapper, RoomMemberMapper memberMapper,
                               UserMapper userMapper, AttachmentService attachmentService, RoomService roomService,
                               ExpenseCodeGenerator codeGenerator, ExpenseEventRecorder events, ObjectMapper json,
                               Clock clock) {
@@ -84,6 +90,7 @@ public class ExpenseServiceImpl implements ExpenseService {
         this.paymentMapper = paymentMapper;
         this.eventMapper = eventMapper;
         this.itemMapper = itemMapper;
+        this.repairMapper = repairMapper;
         this.roomMapper = roomMapper;
         this.memberMapper = memberMapper;
         this.userMapper = userMapper;
@@ -104,6 +111,7 @@ public class ExpenseServiceImpl implements ExpenseService {
         ValidInput in = validate(dto);
         requireActiveMembers(roomId, in);
         requireDateAndAttachment(roomId, in);
+        requireLinkableRepair(roomId, dto.repairId());
 
         // Serialize creations per room so "read the highest code, insert the next" cannot race (R12).
         roomMapper.lockById(roomId);
@@ -120,6 +128,7 @@ public class ExpenseServiceImpl implements ExpenseService {
                 .note(in.note())
                 .splitMethod(dto.splitMethod())
                 .attachmentId(in.attachmentId())
+                .repairId(dto.repairId())
                 .version(1)
                 .status(ExpenseStatus.ACTIVE)
                 .createdBy(creatorId)
@@ -156,6 +165,20 @@ public class ExpenseServiceImpl implements ExpenseService {
         }
         if (in.attachmentId() != null) {
             attachmentService.requireInRoom(in.attachmentId(), roomId);
+        }
+    }
+
+    /** Q12: a linked ticket must be in this room and not withdrawn (DONE is fine). */
+    private void requireLinkableRepair(long roomId, Long repairId) {
+        if (repairId == null) {
+            return;
+        }
+        RepairTicket ticket = repairMapper.findInRoom(repairId, roomId);
+        if (ticket == null) {
+            throw new AppException(ErrorCode.VALIDATION, "This repair can't be linked");
+        }
+        if (ticket.getStatus() == RepairStatus.CANCELLED) {
+            throw new AppException(ErrorCode.INVALID_STATE, "This repair was withdrawn");
         }
     }
 
@@ -460,7 +483,15 @@ public class ExpenseServiceImpl implements ExpenseService {
                 expense.getVoidReason(), person(expense.getCreatedBy()), expense.getCreatedAt(),
                 ExpenseStates.confirmedCount(shares), shares.size(), ExpenseStates.allConfirmed(shares),
                 ExpenseStates.paymentState(shares, expense.getPayerId()), shareVos, eventVos,
-                ExpensePermissions.of(expense, shares, livePayments, CurrentUser.id()), items, null);
+                ExpensePermissions.of(expense, shares, livePayments, CurrentUser.id()), items, repairRef(expense));
+    }
+
+    private RepairRefVO repairRef(Expense expense) {
+        if (expense.getRepairId() == null) {
+            return null;
+        }
+        RepairTicket t = repairMapper.findInRoom(expense.getRepairId(), expense.getRoomId());
+        return t == null ? null : new RepairRefVO(t.getId(), t.getCode(), t.getTitle(), t.getStatus());
     }
 
     /** Everything parsed and checked that does not need the database. */
