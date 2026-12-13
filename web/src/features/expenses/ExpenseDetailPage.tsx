@@ -18,6 +18,7 @@ import { shortDate } from '../../lib/dates'
 import { formatMoney, fromCents, toCents } from '../../lib/money'
 import { DisputeDialog } from './DisputeDialog'
 import { EventTimeline } from './EventTimeline'
+import { LinkedRepair } from './LinkedRepair'
 import { PurchaseBreakdown } from './PurchaseBreakdown'
 import { ReceiptCard } from './ReceiptCard'
 import { RejectDialog } from './RejectDialog'
@@ -162,6 +163,7 @@ export function ExpenseDetailPage() {
               {`Paid by ${expense.payer.name}    ·    ${shortDate(expense.occurredOn)}    ·    ${expense.splitMethod === 'EQUAL' ? 'Split equally among' : 'Custom split among'} ${expense.participantCount}`}
             </p>
             {expense.note && <p className="mt-1 text-[13px] leading-5 text-muted">{expense.note}</p>}
+            {expense.repair && <LinkedRepair roomId={roomId} repair={expense.repair} className="mt-1" />}
           </div>
           {expense.items.length > 0 && <PurchaseBreakdown items={expense.items} total={expense.totalAmount} />}
           <div className="mx-[23px] mt-[25px] h-px bg-line" />

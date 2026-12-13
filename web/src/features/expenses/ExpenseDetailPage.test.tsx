@@ -379,3 +379,24 @@ describe('purchase breakdown', () => {
     expect(screen.queryByText('Purchase breakdown')).not.toBeInTheDocument()
   })
 })
+
+describe('linked repair', () => {
+  it('shows Linked repair R-… · title linking to the ticket', async () => {
+    const base = expenseDetails.find((e) => e.id === 1)!
+    server.use(
+      http.get('*/api/rooms/1/expenses/1', () =>
+        ok({ ...base, repair: { id: 7, code: 'R-202612-003', title: 'Leaking balcony tap', status: 'DONE' } }),
+      ),
+    )
+    renderDetail(1)
+    const link = await screen.findByRole('link', { name: 'R-202612-003 · Leaking balcony tap' })
+    expect(link).toHaveAttribute('href', '/rooms/1/repairs/7')
+    expect(screen.getByText(/Linked repair/)).toBeInTheDocument()
+  })
+
+  it('shows no row without a repair', async () => {
+    renderDetail(1)
+    await screen.findByText('Member shares')
+    expect(screen.queryByText(/Linked repair/)).not.toBeInTheDocument()
+  })
+})

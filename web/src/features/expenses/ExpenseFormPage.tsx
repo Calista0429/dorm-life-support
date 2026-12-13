@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useExpense } from '../../api/hooks/useExpense'
+import { useRepair } from '../../api/hooks/useRepair'
 import { useRoom } from '../../api/hooks/useRoom'
 import { useAuth } from '../../auth/authContext'
 import { StateCard } from '../../components/states/StateCard'
@@ -32,10 +33,14 @@ export function ExpenseFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const room = useRoom(roomId)
   const sourceId = mode === 'edit' ? positiveInt(params.id ?? null) : positiveInt(search.get('copyFrom'))
   const source = useExpense(roomId, sourceId, { enabled: !Number.isNaN(sourceId), live: false })
+  // A repair cost is linked from `?repairId=` (fresh) or inherited from the copied expense; a withdrawn ticket is never linked.
+  const freshRepairId = mode === 'create' && Number.isNaN(sourceId) ? positiveInt(search.get('repairId')) : NaN
+  const ticket = useRepair(roomId, freshRepairId, { enabled: !Number.isNaN(freshRepairId) })
   const [resetKey, setResetKey] = useState(0)
 
   if ((room.isError && !room.data) || (source.isError && !source.data))
     return <StateCard preset="loadFailed" onAction={() => void Promise.all([room.refetch(), source.refetch()])} />
+  if (!Number.isNaN(freshRepairId) && ticket.isPending) return <Skeleton />
   if (!room.data || !me || (!Number.isNaN(sourceId) && !source.data)) return <Skeleton />
   if (mode === 'edit' && Number.isNaN(sourceId)) return <StateCard preset="loadFailed" onAction={() => window.location.reload()} />
 
@@ -54,6 +59,18 @@ export function ExpenseFormPage({ mode }: { mode: 'create' | 'edit' }) {
     )
   }
 
+  const ticketData = ticket.data
+  const copiedRepair = mode === 'create' ? expense?.repair : null
+  let repair: { id: number; code: string; title: string } | null = null
+  let repairWithdrawn = false
+  if (copiedRepair) {
+    if (copiedRepair.status === 'CANCELLED') repairWithdrawn = true
+    else repair = copiedRepair
+  } else if (ticketData) {
+    if (ticketData.status === 'CANCELLED') repairWithdrawn = true
+    else repair = ticketData
+  }
+
   const onViewLatest = async () => {
     const result = await source.refetch()
     if (!result.isError) setResetKey((k) => k + 1)
@@ -62,11 +79,12 @@ export function ExpenseFormPage({ mode }: { mode: 'create' | 'edit' }) {
   let base = initialValues(room.data, me.id, expense, mode === 'create')
   // "Record a shared purchase" entry point: Supplies selected and the items section open.
   if (mode === 'create' && Number.isNaN(sourceId) && search.get('purchase') === '1') base = { ...base, category: 'SUPPLIES', items: [emptyItem()] }
+  if (repair && !expense) base = { ...base, title: repair.title, category: 'REPAIRS' }
 
   return (
     <ExpenseForm
-      key={`${roomId}-${mode}-${sourceId}-${resetKey}`}
-      scope={mode === 'edit' ? String(sourceId) : Number.isNaN(sourceId) ? 'new' : `copy-${sourceId}`}
+      key={`${roomId}-${mode}-${sourceId}-${repair?.id ?? 0}-${resetKey}`}
+      scope={mode === 'edit' ? String(sourceId) : !Number.isNaN(sourceId) ? `copy-${sourceId}` : repair ? `repair-${repair.id}` : 'new'}
       roomId={roomId}
       room={room.data}
       me={me}
@@ -75,6 +93,8 @@ export function ExpenseFormPage({ mode }: { mode: 'create' | 'edit' }) {
       base={base}
       lockAmounts={mode === 'edit' && expense !== undefined && !expense.permissions.canEditAmounts}
       onViewLatest={onViewLatest}
+      repair={mode === 'create' ? repair : null}
+      repairWithdrawn={repairWithdrawn}
     />
   )
 }

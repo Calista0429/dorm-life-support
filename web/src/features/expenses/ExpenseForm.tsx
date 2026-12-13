@@ -3,7 +3,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError, apiFetch } from '../../api/client'
 import { keys } from '../../api/keys'
-import type { ExpenseDetailVO, ExpenseUpsertDTO, MeVO, RoomVO } from '../../api/types'
+import type { ExpenseCreateDTO, ExpenseDetailVO, ExpenseUpdateDTO, ExpenseUpsertDTO, MeVO, RepairRefVO, RoomVO } from '../../api/types'
 import calendarIcon from '../../assets/icons/calendar.svg'
 import infoIcon from '../../assets/icons/state-info.svg'
 import { StateCard } from '../../components/states/StateCard'
@@ -33,6 +33,7 @@ import {
   type ExpenseFormValues,
 } from './expenseSchema'
 import { ItemsEditor } from './ItemsEditor'
+import { LinkedRepair } from './LinkedRepair'
 import { SplitPreview, type PreviewMember } from './SplitPreview'
 
 type SubmitError =
@@ -57,6 +58,10 @@ export interface ExpenseFormProps {
   lockAmounts: boolean
   /** Edit conflict: refetch the expense and remount this form with the latest values. */
   onViewLatest?: () => Promise<void>
+  /** Create only: the repair ticket this cost is linked to; sent as `repairId`. */
+  repair?: Pick<RepairRefVO, 'id' | 'code' | 'title'> | null
+  /** Create only: the source repair was withdrawn, so this copy carries no link. */
+  repairWithdrawn?: boolean
 }
 
 const errorBox = 'rounded-input bg-rose px-4 py-3 text-[13px] leading-5 text-red'
@@ -65,7 +70,7 @@ type Draft = Partial<ExpenseFormValues> & { baseVersion?: number }
 
 const CREATE_RETRY_LINES: [string, string] = ["We couldn't confirm it was saved.", "Trying again is safe and won't create a duplicate."]
 
-export function ExpenseForm({ roomId, room, me, mode, scope, expense: expenseProp, base, lockAmounts, onViewLatest }: ExpenseFormProps) {
+export function ExpenseForm({ roomId, room, me, mode, scope, expense: expenseProp, base, lockAmounts, onViewLatest, repair, repairWithdrawn }: ExpenseFormProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [expense] = useState(expenseProp) // pinned: a background refetch must not change the version we send
@@ -134,11 +139,16 @@ export function ExpenseForm({ roomId, room, me, mode, scope, expense: expensePro
       mode === 'edit' && expense
         ? apiFetch<ExpenseDetailVO>(`/api/rooms/${roomId}/expenses/${expense.id}`, {
             method: 'PUT',
-            body: { ...dto, items: dto.items ?? [], attachmentId: values.attachment?.id ?? null, version }, // PUT replaces items: a missing list would delete them
+            // PUT replaces items: a missing list would delete them. repairId is create-only and never sent here.
+            body: { ...dto, items: dto.items ?? [], attachmentId: values.attachment?.id ?? null, version } satisfies Omit<ExpenseUpdateDTO, 'version'> & { version?: number },
           })
         : apiFetch<ExpenseDetailVO>(`/api/rooms/${roomId}/expenses`, {
             method: 'POST',
-            body: { ...dto, ...(values.attachment ? { attachmentId: values.attachment.id } : {}) },
+            body: {
+              ...dto,
+              ...(values.attachment ? { attachmentId: values.attachment.id } : {}),
+              ...(repair ? { repairId: repair.id } : {}),
+            } satisfies ExpenseCreateDTO,
             idempotencyKey: keyRef.current,
           }),
   })
@@ -290,6 +300,15 @@ export function ExpenseForm({ roomId, room, me, mode, scope, expense: expensePro
           )}
           {submitError.kind === 'message' && <p className={errorBox}>{submitError.text}</p>}
         </div>
+      )}
+
+      {mode === 'create' && repairWithdrawn && (
+        <p role="status" className="mb-6 rounded-input bg-mint px-4 py-3 text-[13px] leading-5 text-green">
+          The linked repair was withdrawn, so this copy won&apos;t be linked.
+        </p>
+      )}
+      {(mode === 'create' ? repair : expense?.repair) && (
+        <LinkedRepair roomId={roomId} repair={(mode === 'create' ? repair : expense?.repair)!} className="mb-6" />
       )}
 
       <form noValidate onSubmit={onSubmit} className="grid grid-cols-[minmax(0,1fr)_408px] items-stretch gap-6">

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ExpenseDetailVO, ExpenseUpsertDTO } from '../../api/types'
+import type { ExpenseDetailVO, ExpenseUpsertDTO, RepairDetailVO, RepairStatus } from '../../api/types'
 import { expenseDetails, room } from '../../test/fixtures'
 import { fail, ok } from '../../test/handlers'
 import { renderApp } from '../../test/render'
@@ -877,5 +877,98 @@ describe('items', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(seen).toHaveLength(1))
     expect(seen[0].items).toEqual([])
+  })
+})
+
+describe('repair costs', () => {
+  const ticket = (status: RepairStatus = 'DONE'): RepairDetailVO => ({
+    id: 7, code: 'R-202612-003', title: 'Leaking balcony tap', location: 'Balcony', description: 'Drips.', status,
+    reporter: { id: 2, name: 'Zhou Yu' }, assigneeName: null, assigneePhone: null, createdAt: '2026-12-08T12:14:00Z',
+    updatedAt: '2026-12-09T02:32:00Z', closedAt: null, photos: [], updates: [], linkedExpenses: [],
+    permissions: {} as RepairDetailVO['permissions'],
+  })
+  const serveTicket = (status: RepairStatus = 'DONE') => server.use(http.get('*/api/rooms/1/repairs/7', () => ok(ticket(status))))
+  const ref = (status: RepairStatus) => ({ id: 7, code: 'R-202612-003', title: 'Leaking balcony tap', status })
+  const WITHDRAWN = "The linked repair was withdrawn, so this copy won't be linked."
+
+  it('?repairId prefills title from the ticket, category Repairs, shows Linked repair R-… · title, sends repairId', async () => {
+    serveTicket()
+    const seen = spyPost()
+    const user = userEvent.setup()
+    renderForm('/rooms/1/expenses/new?repairId=7')
+    expect(await screen.findByLabelText(/expense name/i)).toHaveValue('Leaking balcony tap')
+    expect(screen.getByRole('combobox', { name: /category/i })).toHaveTextContent('Repairs')
+    expect(screen.getByText(/Linked repair/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'R-202612-003 · Leaking balcony tap' })).toHaveAttribute('href', '/rooms/1/repairs/7')
+    await user.type(screen.getByLabelText(/total amount/i), '80')
+    await submit(user)
+    await waitFor(() => expect(seen).toHaveLength(1))
+    expect(seen[0].body).toMatchObject({ title: 'Leaking balcony tap', category: 'REPAIRS', repairId: 7 })
+  })
+
+  it('?repairId for a missing ticket shows the form without a link', async () => {
+    server.use(http.get('*/api/rooms/1/repairs/7', () => fail(404, 'NOT_FOUND', 'Not found')))
+    const seen = spyPost()
+    const user = userEvent.setup()
+    renderForm('/rooms/1/expenses/new?repairId=7')
+    await user.type(await screen.findByLabelText(/expense name/i), 'Tap')
+    expect(screen.queryByText(/Linked repair/)).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText(/total amount/i), '80')
+    await pick(user, /category/i, 'Repairs')
+    await submit(user)
+    await waitFor(() => expect(seen).toHaveLength(1))
+    expect(seen[0].body).not.toHaveProperty('repairId')
+  })
+
+  it('?repairId for a withdrawn ticket drops the link and shows the withdrawn line', async () => {
+    serveTicket('CANCELLED')
+    renderForm('/rooms/1/expenses/new?repairId=7')
+    expect(await screen.findByText(WITHDRAWN)).toBeInTheDocument()
+    expect(screen.queryByText(/Linked repair/)).not.toBeInTheDocument()
+  })
+
+  it('shows the server message when the link is rejected', async () => {
+    serveTicket()
+    spyPost(() => fail(400, 'VALIDATION', "This repair can't be linked"))
+    const user = userEvent.setup()
+    renderForm('/rooms/1/expenses/new?repairId=7')
+    await screen.findByLabelText(/expense name/i)
+    await user.type(screen.getByLabelText(/total amount/i), '80')
+    await submit(user)
+    expect(await screen.findByText("This repair can't be linked")).toBeInTheDocument()
+  })
+
+  it('copyFrom a repair cost keeps repairId', async () => {
+    serveExpense({ ...editable, repair: ref('DONE') })
+    const seen = spyPost()
+    const user = userEvent.setup()
+    renderForm('/rooms/1/expenses/new?copyFrom=1')
+    expect(await screen.findByRole('link', { name: 'R-202612-003 · Leaking balcony tap' })).toBeInTheDocument()
+    await submit(user)
+    await waitFor(() => expect(seen).toHaveLength(1))
+    expect(seen[0].body).toMatchObject({ repairId: 7 })
+  })
+
+  it('copyFrom a repair cost whose ticket is CANCELLED drops the link and shows The linked repair was withdrawn, so this copy won\'t be linked.', async () => {
+    serveExpense({ ...editable, repair: ref('CANCELLED') })
+    const seen = spyPost()
+    const user = userEvent.setup()
+    renderForm('/rooms/1/expenses/new?copyFrom=1')
+    expect(await screen.findByText(WITHDRAWN)).toBeInTheDocument()
+    expect(screen.queryByText(/Linked repair/)).not.toBeInTheDocument()
+    await submit(user)
+    await waitFor(() => expect(seen).toHaveLength(1))
+    expect(seen[0].body).not.toHaveProperty('repairId')
+  })
+
+  it('edit form shows the linked repair read-only and never sends repairId', async () => {
+    serveExpense({ ...editable, repair: ref('DONE') })
+    const seen = spyPut()
+    const user = userEvent.setup()
+    renderForm('/rooms/1/expenses/1/edit')
+    expect(await screen.findByRole('link', { name: 'R-202612-003 · Leaking balcony tap' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(seen).toHaveLength(1))
+    expect(seen[0]).not.toHaveProperty('repairId')
   })
 })

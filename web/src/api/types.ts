@@ -390,6 +390,10 @@ export interface ExpenseUpsertDTO {
   /** Optional item lines. On update the backend treats a missing `items` as "none", so always send it there. */
   items?: ItemDTO[]
 }
+/** Create-only: the repair ticket this cost belongs to. The server ignores it on update, so the update body cannot carry it. */
+export interface ExpenseCreateDTO extends ExpenseUpsertDTO {
+  repairId?: number
+}
 export interface ExpenseUpdateDTO extends ExpenseUpsertDTO {
   version: number
 }
