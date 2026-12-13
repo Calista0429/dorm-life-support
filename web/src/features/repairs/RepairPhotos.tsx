@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { ApiError } from '../../api/client'
 import { useAttachmentLink } from '../../api/hooks/useAttachment'
 import { checkPhoto, useUpload } from '../../api/hooks/useUpload'
@@ -20,7 +20,7 @@ function uploadMessage(error: unknown): string {
   return 'Something went wrong. Choose the photo again.'
 }
 
-function Thumb({ roomId, photo, index, onRemove }: { roomId: number; photo: AttachmentVO; index: number; onRemove: () => void }) {
+function Thumb({ roomId, photo, index, onRemove, disabled }: { roomId: number; photo: AttachmentVO; index: number; onRemove: () => void; disabled: boolean }) {
   const link = useAttachmentLink(roomId, photo.id)
   return (
     <li className="relative h-[84px] w-[84px] overflow-hidden rounded-input border border-line bg-paper">
@@ -32,8 +32,9 @@ function Thumb({ roomId, photo, index, onRemove }: { roomId: number; photo: Atta
       <button
         type="button"
         onClick={onRemove}
+        disabled={disabled}
         aria-label={`Remove photo ${index + 1}`}
-        className="absolute top-1 right-1 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-ink/70 text-xs leading-none text-white focus-visible:outline-2 focus-visible:outline-green"
+        className="absolute top-1 right-1 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-ink/70 text-xs leading-none text-white focus-visible:outline-2 focus-visible:outline-green disabled:cursor-not-allowed disabled:opacity-50"
       >
         ×
       </button>
@@ -50,7 +51,7 @@ export function RepairPhotos({
 }: {
   roomId: number
   photos: AttachmentVO[]
-  onChange: (photos: AttachmentVO[]) => void
+  onChange: Dispatch<SetStateAction<AttachmentVO[]>>
   onBusyChange?: (busy: boolean) => void
 }) {
   const inputId = useId()
@@ -69,10 +70,10 @@ export function RepairPhotos({
     if (files.length === 0) return
     setMessage(null)
     setBusyBoth(true)
-    let list = photos
+    let count = photos.length // Remove is disabled while busy, so only this batch changes the count
     try {
       for (const file of files) {
-        if (list.length >= MAX_PHOTOS) {
+        if (count >= MAX_PHOTOS) {
           setMessage('A ticket can have at most 6 photos.')
           break
         }
@@ -83,8 +84,9 @@ export function RepairPhotos({
         }
         try {
           const attachment = await upload.mutateAsync(file)
-          list = [...list, attachment]
-          onChange(list)
+          count += 1
+          // Functional update: never write back a stale copy of the list over a removal.
+          onChange((prev) => [...prev, attachment])
         } catch (e) {
           setMessage(uploadMessage(e))
           break
@@ -108,7 +110,7 @@ export function RepairPhotos({
         {photos.length > 0 && (
           <ul className="mt-4 flex flex-wrap gap-3">
             {photos.map((p, i) => (
-              <Thumb key={p.id} roomId={roomId} photo={p} index={i} onRemove={() => onChange(photos.filter((x) => x.id !== p.id))} />
+              <Thumb key={p.id} roomId={roomId} photo={p} index={i} onRemove={() => onChange((prev) => prev.filter((x) => x.id !== p.id))} disabled={busy} />
             ))}
           </ul>
         )}

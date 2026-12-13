@@ -132,3 +132,28 @@ describe('RepairNewPage', () => {
     }
   })
 })
+
+describe('RepairNewPage ambiguous retry', () => {
+  it('network error says it could not confirm; editing then retrying with a reused key shows the board link, not the server text', async () => {
+    const user = setup()
+    let n = 0
+    server.use(
+      http.post('*/api/rooms/1/repairs', () => {
+        n += 1
+        return n === 1 ? new Response(null, { status: 502 }) : fail(422, 'IDEMPOTENCY_KEY_REUSED', 'Idempotency-Key was already used for a different request')
+      }),
+    )
+    renderForm()
+    await fillValid(user)
+    await submit(user)
+    expect(await screen.findByText("We couldn't confirm it was saved. Your input is kept; trying again with the same details is safe.")).toBeInTheDocument()
+    expect(screen.queryByText(/Nothing was saved/)).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText(/description/i), ' Edited.')
+    await submit(user)
+    const alert = await screen.findByText(/This ticket may already be saved\. Check the repair board before trying again\./)
+    expect(alert).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go to the repair board' })).toHaveAttribute('href', '/rooms/1/repairs')
+    expect(screen.queryByText(/Idempotency-Key was already used/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/issue title/i)).toHaveValue('Leaking tap')
+  })
+})

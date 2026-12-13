@@ -29,6 +29,7 @@ export function RepairNewPage() {
   const [photos, setPhotos] = useState<AttachmentVO[]>([])
   const [uploading, setUploading] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [reused, setReused] = useState(false)
   const [initialKey] = useState(() => idemKey.get(idemId) ?? newUuid())
   const keyRef = useRef(initialKey)
   const inflight = useRef(false)
@@ -43,6 +44,7 @@ export function RepairNewPage() {
     if (inflight.current || uploading) return
     inflight.current = true
     setSubmitError(null)
+    setReused(false)
     idemKey.set(idemId, keyRef.current)
     try {
       const dto = { ...repairSchema.parse(values), photoAttachmentIds: photos.map((p) => p.id) }
@@ -55,10 +57,15 @@ export function RepairNewPage() {
         keyRef.current = newUuid()
         idemKey.clear(idemId)
       }
+      if (err instanceof ApiError && err.errorCode === 'IDEMPOTENCY_KEY_REUSED') {
+        // An earlier ambiguous attempt may have landed; do not invite a second ticket.
+        setReused(true)
+        return
+      }
       setSubmitError(
         err instanceof ApiError
           ? err.errorCode === 'NETWORK'
-            ? 'Network error. Nothing was saved. Your input is kept; trying again is safe.'
+            ? "We couldn't confirm it was saved. Your input is kept; trying again with the same details is safe."
             : err.message
           : 'Something went wrong. Please try again.',
       )
@@ -107,6 +114,14 @@ export function RepairNewPage() {
             {submitError && (
               <p role="alert" className="rounded-input bg-rose px-4 py-3 text-[13px] leading-5 text-red">
                 {submitError}
+              </p>
+            )}
+            {reused && (
+              <p role="alert" className="rounded-input bg-rose px-4 py-3 text-[13px] leading-5 text-red">
+                This ticket may already be saved. Check the repair board before trying again.{' '}
+                <Link to={`/rooms/${roomId}/repairs`} className="font-bold underline">
+                  Go to the repair board
+                </Link>
               </p>
             )}
             <Button type="submit" loading={create.isPending} disabled={uploading} className="w-full">
