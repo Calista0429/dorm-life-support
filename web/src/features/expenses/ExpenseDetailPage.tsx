@@ -18,6 +18,7 @@ import { shortDate } from '../../lib/dates'
 import { formatMoney, fromCents, toCents } from '../../lib/money'
 import { DisputeDialog } from './DisputeDialog'
 import { EventTimeline } from './EventTimeline'
+import { PurchaseBreakdown } from './PurchaseBreakdown'
 import { ReceiptCard } from './ReceiptCard'
 import { RejectDialog } from './RejectDialog'
 import { ShareTable } from './ShareTable'
@@ -162,6 +163,7 @@ export function ExpenseDetailPage() {
             </p>
             {expense.note && <p className="mt-1 text-[13px] leading-5 text-muted">{expense.note}</p>}
           </div>
+          {expense.items.length > 0 && <PurchaseBreakdown items={expense.items} total={expense.totalAmount} />}
           <div className="mx-[23px] mt-[25px] h-px bg-line" />
           <div className="flex items-baseline justify-between px-[23px] pt-[21px]">
             <h2 className="text-[19px] leading-[29px] font-bold text-ink">Member shares</h2>

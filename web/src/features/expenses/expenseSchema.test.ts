@@ -13,6 +13,7 @@ const base: ExpenseFormValues = {
   splitMethod: 'EQUAL',
   participantIds: [1, 2, 3],
   shares: {},
+  items: [],
 }
 const errorsOf = (over: Partial<ExpenseFormValues>, c = ctx) => validateExpense({ ...base, ...over }, c).errors
 
@@ -117,5 +118,42 @@ describe('validateExpense', () => {
   it('skips the re-confirm fields when amounts are locked', () => {
     const r = validateExpense({ ...base, amount: '', payerId: null, participantIds: [] }, { ...ctx, lockAmounts: true })
     expect(r.errors).toEqual({})
+  })
+})
+
+describe('items validation', () => {
+  const ctx = { today: '2026-12-13', activeIds: [1, 2], leftNames: {}, loaded: null, lockAmounts: false }
+  const base: ExpenseFormValues = {
+    title: 'Supplies', amount: '', category: 'SUPPLIES', payerId: 1, occurredOn: '2026-12-01', note: '', attachment: null,
+    splitMethod: 'EQUAL', participantIds: [1, 2], shares: {}, items: [],
+  }
+  const row = (o: Partial<ExpenseFormValues['items'][number]> = {}) => ({ name: 'Soap', quantity: '', amount: '5.00', ...o })
+
+  it('derives the total from the items and sends them', () => {
+    const r = validateExpense({ ...base, items: [row(), row({ name: ' Paper ', quantity: ' 2 packs ', amount: '7.5' })] }, ctx)
+    expect(r.errors).toEqual({})
+    expect(r.dto?.amount).toBe('12.50')
+    expect(r.dto?.items).toEqual([{ name: 'Soap', amount: '5.00' }, { name: 'Paper', quantity: '2 packs', amount: '7.50' }])
+  })
+  it('requires a name of at most 40 characters', () => {
+    expect(validateExpense({ ...base, items: [row({ name: ' ' })] }, ctx).errors.items).toBeTruthy()
+    expect(validateExpense({ ...base, items: [row({ name: 'x'.repeat(41) })] }, ctx).errors.items).toBeTruthy()
+    expect(validateExpense({ ...base, items: [row({ name: 'x'.repeat(40) })] }, ctx).errors.items).toBeUndefined()
+  })
+  it('limits quantity to 20 characters', () => {
+    expect(validateExpense({ ...base, items: [row({ quantity: 'x'.repeat(21) })] }, ctx).errors.items).toBeTruthy()
+    expect(validateExpense({ ...base, items: [row({ quantity: 'x'.repeat(20) })] }, ctx).errors.items).toBeUndefined()
+  })
+  it('uses the money rule for amounts', () => {
+    for (const amount of ['', '0', '1.234', '1000000', 'x'])
+      expect(validateExpense({ ...base, items: [row({ amount })] }, ctx).errors.items).toBeTruthy()
+  })
+  it('allows at most 20 rows', () => {
+    expect(validateExpense({ ...base, items: Array.from({ length: 21 }, () => row({ amount: '1.00' })) }, ctx).errors.items).toBe('At most 20 items.')
+    expect(validateExpense({ ...base, items: Array.from({ length: 20 }, () => row({ amount: '1.00' })) }, ctx).errors.items).toBeUndefined()
+  })
+  it('when amounts are locked, the items must still add up to the loaded total', () => {
+    const r = validateExpense({ ...base, amount: '10.00', items: [row({ amount: '9.99' })] }, { ...ctx, lockAmounts: true })
+    expect(r.errors.items).toBe('Items add up to ¥ 9.99, total is ¥ 10.00 (¥ 0.01 short).')
   })
 })

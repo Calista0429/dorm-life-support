@@ -1,7 +1,8 @@
 import { z } from 'zod'
-import type { AttachmentVO, Category, ExpenseDetailVO, ExpenseUpsertDTO, RoomVO, SplitMethod } from '../../api/types'
+import type { AttachmentVO, Category, ExpenseDetailVO, ItemDTO, ExpenseUpsertDTO, RoomVO, SplitMethod } from '../../api/types'
 import { todayIn } from '../../lib/dates'
 import { formatMoney, fromCents, normalizeAmountInput, toCents } from '../../lib/money'
+import { sumItems } from '../../lib/items'
 import { equalSplit, remainderRecipients } from '../../lib/split'
 
 export const CATEGORIES: { value: Category; label: string }[] = [
@@ -24,6 +25,25 @@ export interface ExpenseFormValues {
   splitMethod: SplitMethod
   participantIds: number[]
   shares: Record<number, string>
+  items: ItemRow[]
+}
+
+/** One item line as typed: all strings. */
+export interface ItemRow {
+  name: string
+  quantity: string
+  amount: string
+}
+export const MAX_ITEMS = 20
+export const emptyItem = (): ItemRow => ({ name: '', quantity: '', amount: '' })
+
+/** The first problem with an item row, or undefined. Mirrors P1. */
+export function itemRowError(r: ItemRow): string | undefined {
+  const name = r.name.trim()
+  if (name.length < 1 || name.length > 40) return 'Enter an item name (1–40 characters).'
+  if (r.quantity.trim().length > 20) return 'Keep the quantity under 20 characters.'
+  if (normalizeAmountInput(r.amount) === null) return 'Enter an amount from 0.01 to 999999.99.'
+  return undefined
 }
 
 export interface ValidationContext {
@@ -38,7 +58,7 @@ export interface ValidationContext {
   lockAmounts: boolean
 }
 
-export type ErrorField = 'title' | 'amount' | 'category' | 'payerId' | 'occurredOn' | 'note' | 'participants' | 'shares'
+export type ErrorField = 'title' | 'amount' | 'category' | 'payerId' | 'occurredOn' | 'note' | 'participants' | 'shares' | 'items'
 export type ExpenseErrors = Partial<Record<ErrorField, string>>
 
 /** DOM id of the control to focus for each field; also the prefix for its error element. */
@@ -51,8 +71,9 @@ export const FIELD_IDS: Record<ErrorField, string> = {
   note: 'expense-note',
   participants: 'expense-participants',
   shares: 'expense-shares',
+  items: 'expense-item-name-0',
 }
-export const FIELD_ORDER: ErrorField[] = ['title', 'amount', 'category', 'payerId', 'occurredOn', 'note', 'participants', 'shares']
+export const FIELD_ORDER: ErrorField[] = ['title', 'amount', 'category', 'payerId', 'occurredOn', 'note', 'participants', 'shares', 'items']
 
 const MIN_SHARE = 1n
 
@@ -176,9 +197,24 @@ export function validateExpense(v: ExpenseFormValues, ctx: ValidationContext): V
   const date = dateSchema(ctx.today).safeParse(v.occurredOn)
   if (!date.success) errors.occurredOn = date.error.issues[0].message
 
-  const amount = normalizeAmountInput(v.amount)
+  const hasItems = v.items.length > 0
+  // With items, the total is their sum (unless amounts are locked, where it must still match the loaded total).
+  const typed = normalizeAmountInput(v.amount)
+  const itemsTotal = hasItems ? sumItems(v.items) : null
+  const amount = hasItems && !ctx.lockAmounts ? itemsTotal : typed
+  if (hasItems) {
+    if (v.items.length > MAX_ITEMS) errors.items = `At most ${MAX_ITEMS} items.`
+    else {
+      const bad = v.items.map(itemRowError).find(Boolean)
+      if (bad) errors.items = bad
+      else if (ctx.lockAmounts && itemsTotal !== null && typed !== null && toCents(itemsTotal) !== toCents(typed)) {
+        const diff = toCents(itemsTotal) - toCents(typed)
+        errors.items = `Items add up to ${formatMoney(itemsTotal)}, total is ${formatMoney(typed)} (${formatMoney(fromCents(diff < 0n ? -diff : diff))} ${diff < 0n ? 'short' : 'over'}).`
+      }
+    }
+  }
   if (!ctx.lockAmounts) {
-    if (amount === null) errors.amount = 'Enter an amount from 0.01 to 999999.99.'
+    if (amount === null && !hasItems) errors.amount = 'Enter an amount from 0.01 to 999999.99.'
     // R-15: a member who left may stay payer or participant only while nothing that asks for re-confirmation changes.
     const unchanged = ctx.loaded !== null && sameReconfirmFields(v, ctx.loaded)
     const leftMessage = (id: number) =>
@@ -215,8 +251,14 @@ export function validateExpense(v: ExpenseFormValues, ctx: ValidationContext): V
     participants: v.participantIds.map((userId) =>
       v.splitMethod === 'CUSTOM' ? { userId, amount: normalizeAmountInput(v.shares[userId] ?? '') ?? v.shares[userId] } : { userId },
     ),
+    ...(hasItems ? { items: v.items.map(toItemDto) } : {}),
   }
   return { errors, dto }
+}
+
+function toItemDto(r: ItemRow): ItemDTO {
+  const quantity = r.quantity.trim()
+  return { name: r.name.trim(), ...(quantity ? { quantity } : {}), amount: normalizeAmountInput(r.amount) ?? r.amount }
 }
 
 export const LOCKED_MESSAGE = 'This expense has payments. Void it and add a corrected one.'
@@ -239,6 +281,7 @@ export function initialValues(room: RoomVO, meId: number, expense: ExpenseDetail
       splitMethod: 'EQUAL',
       participantIds: activeIds,
       shares: {},
+      items: [],
     }
   }
   const sharers = expense.shares.map((s) => s.userId)
@@ -253,6 +296,7 @@ export function initialValues(room: RoomVO, meId: number, expense: ExpenseDetail
     splitMethod: expense.splitMethod,
     participantIds: forCopy ? sharers.filter((id) => activeIds.includes(id)) : sharers,
     shares: Object.fromEntries(expense.shares.map((s) => [s.userId, s.amount])),
+    items: (expense.items ?? []).map((i) => ({ name: i.name, quantity: i.quantity ?? '', amount: i.amount })),
   }
 }
 

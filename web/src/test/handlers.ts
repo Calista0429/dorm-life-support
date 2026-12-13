@@ -47,6 +47,7 @@ function saveFromDto(id: number, dto: ExpenseUpsertDTO, version: number): Expens
     note: dto.note ?? null, attachment: null, splitMethod: dto.splitMethod, version, status: 'ACTIVE', voidReason: null,
     createdBy: { id: 1, name: 'Lin Xiao' }, createdAt: new Date().toISOString(), confirmedCount: 1,
     participantCount: shares.length, allConfirmed: shares.length === 1, paymentState: 'UNPAID', shares, events: [],
+    items: (dto.items ?? []).map((i, n) => ({ id: id * 10 + n, name: i.name, quantity: i.quantity ?? null, amount: i.amount })), repair: null,
     permissions: { canConfirm: false, canDispute: false, canPay: false, canEdit: true, canEditAmounts: true, canVoid: true, verifiablePaymentIds: [] },
   }
   savedExpenses.set(id, detail)

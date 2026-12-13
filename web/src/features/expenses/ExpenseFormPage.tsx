@@ -7,7 +7,7 @@ import { StateCard } from '../../components/states/StateCard'
 import { buttonClass } from '../../components/ui/Button'
 import { Panel } from '../../components/ui/Panel'
 import { ExpenseForm } from './ExpenseForm'
-import { initialValues } from './expenseSchema'
+import { emptyItem, initialValues } from './expenseSchema'
 
 const positiveInt = (s: string | null) => (s !== null && /^\d+$/.test(s) && Number(s) > 0 ? Number(s) : NaN)
 
@@ -59,6 +59,10 @@ export function ExpenseFormPage({ mode }: { mode: 'create' | 'edit' }) {
     if (!result.isError) setResetKey((k) => k + 1)
   }
 
+  let base = initialValues(room.data, me.id, expense, mode === 'create')
+  // "Record a shared purchase" entry point: Supplies selected and the items section open.
+  if (mode === 'create' && Number.isNaN(sourceId) && search.get('purchase') === '1') base = { ...base, category: 'SUPPLIES', items: [emptyItem()] }
+
   return (
     <ExpenseForm
       key={`${roomId}-${mode}-${sourceId}-${resetKey}`}
@@ -68,7 +72,7 @@ export function ExpenseFormPage({ mode }: { mode: 'create' | 'edit' }) {
       me={me}
       mode={mode}
       expense={mode === 'edit' ? expense : undefined}
-      base={initialValues(room.data, me.id, expense, mode === 'create')}
+      base={base}
       lockAmounts={mode === 'edit' && expense !== undefined && !expense.permissions.canEditAmounts}
       onViewLatest={onViewLatest}
     />

@@ -128,6 +128,7 @@ function detail(s: Spec): ExpenseDetailVO {
       canPay: sh.some((x) => x.userId === 1 && !x.isPayer && x.confirmStatus === 'CONFIRMED' && x.paymentStatus === 'UNPAID'), canEdit: false,
       canEditAmounts: false, canVoid: false, verifiablePaymentIds: [],
     },
+    items: [], repair: null,
   }
 }
 

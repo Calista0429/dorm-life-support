@@ -201,6 +201,27 @@ export interface ExpenseDetailVO {
   shares: ShareVO[]
   events: EventVO[]
   permissions: PermissionsVO
+  items: ItemVO[]
+  repair: RepairRefVO | null
+}
+
+export interface ItemVO {
+  id: number
+  name: string
+  quantity: string | null
+  amount: Money
+}
+export type RepairStatus = 'SUBMITTED' | 'ACCEPTED' | 'IN_PROGRESS' | 'REVIEW' | 'DONE' | 'CANCELLED'
+export interface RepairRefVO {
+  id: number
+  code: string
+  title: string
+  status: RepairStatus
+}
+export interface ItemDTO {
+  name: string
+  quantity?: string
+  amount: Money
 }
 
 export interface SummaryVO {
@@ -266,6 +287,8 @@ export interface ExpenseUpsertDTO {
   attachmentId?: number | null
   splitMethod: SplitMethod
   participants: { userId: number; amount?: Money }[]
+  /** Optional item lines. On update the backend treats a missing `items` as "none", so always send it there. */
+  items?: ItemDTO[]
 }
 export interface ExpenseUpdateDTO extends ExpenseUpsertDTO {
   version: number

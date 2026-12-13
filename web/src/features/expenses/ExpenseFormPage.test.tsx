@@ -785,3 +785,97 @@ describe('date picker', () => {
     expect(screen.getByLabelText(/expense date/i)).toHaveValue('2026-12-05')
   })
 })
+
+describe('items', () => {
+  const addItem = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Add an item' }))
+  async function fillItem(user: ReturnType<typeof userEvent.setup>, n: number, name: string, amount: string, qty = '') {
+    await user.type(screen.getByLabelText(`Item ${n} name`), name)
+    if (qty) await user.type(screen.getByLabelText(`Item ${n} quantity`), qty)
+    await user.type(screen.getByLabelText(`Item ${n} amount`), amount)
+  }
+
+  it('adding an item makes the total read-only and equal to the sum', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await screen.findByLabelText(/expense name/i)
+    expect(screen.getByRole('heading', { name: 'Items (optional)' })).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/total amount/i), '5')
+    await addItem(user)
+    await fillItem(user, 1, 'Soap', '33.33')
+    await addItem(user)
+    await fillItem(user, 2, 'Paper', '33.34')
+    const total = screen.getByLabelText(/total amount/i)
+    expect(total).toHaveValue('66.67')
+    expect(total).toHaveAttribute('readonly')
+  })
+
+  it('removing the last item restores manual total', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    await screen.findByLabelText(/expense name/i)
+    await addItem(user)
+    await fillItem(user, 1, 'Soap', '9.00')
+    expect(screen.getByLabelText(/total amount/i)).toHaveValue('9.00')
+    await user.click(screen.getByRole('button', { name: 'Remove item 1' }))
+    const total = screen.getByLabelText(/total amount/i)
+    expect(total).not.toHaveAttribute('readonly')
+    await user.clear(total)
+    await user.type(total, '12')
+    expect(total).toHaveValue('12')
+  })
+
+  it('submits items in the request body', async () => {
+    const seen = spyPost()
+    const user = userEvent.setup()
+    renderForm()
+    await user.type(await screen.findByLabelText(/expense name/i), 'Cleaning')
+    await pick(user, /category/i, 'Supplies')
+    await addItem(user)
+    await fillItem(user, 1, 'Soap', '33.33', '2 bottles')
+    await addItem(user)
+    await fillItem(user, 2, 'Paper', '33.34')
+    await submit(user)
+    await waitFor(() => expect(seen).toHaveLength(1))
+    expect(seen[0].body.amount).toBe('66.67')
+    expect(seen[0].body.items).toEqual([{ name: 'Soap', quantity: '2 bottles', amount: '33.33' }, { name: 'Paper', amount: '33.34' }])
+  })
+
+  it('?purchase=1 opens the items section with Supplies selected', async () => {
+    renderForm('/rooms/1/expenses/new?purchase=1')
+    expect(await screen.findByLabelText('Item 1 name')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /category/i })).toHaveTextContent('Supplies')
+  })
+
+  it('copyFrom carries items', async () => {
+    serveExpense({ ...editable, items: [{ id: 1, name: 'Meter fee', quantity: '1', amount: '248.60' }] })
+    renderForm('/rooms/1/expenses/new?copyFrom=1')
+    expect(await screen.findByLabelText('Item 1 name')).toHaveValue('Meter fee')
+    expect(screen.getByLabelText('Item 1 quantity')).toHaveValue('1')
+    expect(screen.getByLabelText('Item 1 amount')).toHaveValue('248.60')
+    expect(screen.getByLabelText(/total amount/i)).toHaveValue('248.60')
+  })
+
+  it('shows ITEM_SUM_MISMATCH message from the server', async () => {
+    const msg = 'Items add up to ¥ 99.99, total is ¥ 100.00 (¥ 0.01 short).'
+    spyPost(() => fail(400, 'ITEM_SUM_MISMATCH', msg))
+    const user = userEvent.setup()
+    renderForm()
+    await user.type(await screen.findByLabelText(/expense name/i), 'Cleaning')
+    await pick(user, /category/i, 'Supplies')
+    await addItem(user)
+    await fillItem(user, 1, 'Soap', '10.00')
+    await submit(user)
+    expect(await screen.findByText(msg)).toBeInTheDocument()
+  })
+
+  it('edit always sends items, [] when none', async () => {
+    serveExpense(editable)
+    const seen = spyPut()
+    const user = userEvent.setup()
+    renderForm('/rooms/1/expenses/1/edit')
+    await screen.findByLabelText(/expense name/i)
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(seen).toHaveLength(1))
+    expect(seen[0].items).toEqual([])
+  })
+})

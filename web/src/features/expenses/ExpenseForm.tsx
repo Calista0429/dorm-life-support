@@ -16,6 +16,7 @@ import { Select } from '../../components/ui/Select'
 import { todayIn } from '../../lib/dates'
 import { clearDraft, loadDraft, saveDraft } from '../../lib/draft'
 import { idemKey } from '../../lib/idemKey'
+import { sumItems } from '../../lib/items'
 import { normalizeAmountInput } from '../../lib/money'
 import { newUuid } from '../../lib/uuid'
 import { AttachmentUpload } from '../attachments/AttachmentUpload'
@@ -31,6 +32,7 @@ import {
   type ExpenseErrors,
   type ExpenseFormValues,
 } from './expenseSchema'
+import { ItemsEditor } from './ItemsEditor'
 import { SplitPreview, type PreviewMember } from './SplitPreview'
 
 type SubmitError =
@@ -121,14 +123,18 @@ export function ExpenseForm({ roomId, room, me, mode, scope, expense: expensePro
   const shown = (f: ErrorField) => (submitted || touched.has(f) ? errors[f] : undefined)
   const touch = (f: ErrorField) => setTouched((t) => new Set(t).add(f))
   const set = (patch: Partial<ExpenseFormValues>) => setValues((v) => ({ ...v, ...patch }))
-  const amount = normalizeAmountInput(values.amount)
+  const hasItems = values.items.length > 0
+  // With items (and amounts not locked) the total is their sum and is read-only.
+  const itemsTotal = hasItems && !lockAmounts ? sumItems(values.items) : null
+  const derived = hasItems && !lockAmounts
+  const amount = derived ? itemsTotal : normalizeAmountInput(values.amount)
 
   const save = useMutation({
     mutationFn: (dto: ExpenseUpsertDTO) =>
       mode === 'edit' && expense
         ? apiFetch<ExpenseDetailVO>(`/api/rooms/${roomId}/expenses/${expense.id}`, {
             method: 'PUT',
-            body: { ...dto, attachmentId: values.attachment?.id ?? null, version },
+            body: { ...dto, items: dto.items ?? [], attachmentId: values.attachment?.id ?? null, version }, // PUT replaces items: a missing list would delete them
           })
         : apiFetch<ExpenseDetailVO>(`/api/rooms/${roomId}/expenses`, {
             method: 'POST',
@@ -309,12 +315,13 @@ export function ExpenseForm({ roomId, room, me, mode, scope, expense: expensePro
                     {...c}
                     inputMode="decimal"
                     autoComplete="off"
-                    value={values.amount}
+                    value={derived ? (itemsTotal ?? '') : values.amount}
+                    readOnly={derived}
                     disabled={lockAmounts}
                     onChange={(e) => set({ amount: e.target.value })}
                     onBlur={() => {
                       touch('amount')
-                      if (amount !== null) set({ amount })
+                      if (!derived && amount !== null) set({ amount })
                     }}
                   />
                 )}
@@ -391,6 +398,7 @@ export function ExpenseForm({ roomId, room, me, mode, scope, expense: expensePro
               <p className="text-[13px] leading-5 font-medium text-ink">Receipt</p>
               <AttachmentUpload roomId={roomId} value={values.attachment} onChange={(attachment) => set({ attachment })} onBusyChange={setUploading} />
             </div>
+            <ItemsEditor items={values.items} onChange={(items) => set({ items })} showErrors={submitted} error={shown('items')} />
             <Field label="Note (optional)" id={FIELD_IDS.note} error={shown('note')}>
               {(c) => <Input {...c} value={values.note} onChange={(e) => set({ note: e.target.value })} onBlur={() => touch('note')} />}
             </Field>

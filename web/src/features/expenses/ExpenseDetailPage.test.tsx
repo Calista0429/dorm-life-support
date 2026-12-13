@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { payeeView } from '../../test/fixtures'
+import { expenseDetails, payeeView } from '../../test/fixtures'
 import { ToastProvider } from '../../components/ui/Toast'
 import { fail, ok } from '../../test/handlers'
 import { renderApp } from '../../test/render'
@@ -350,5 +350,32 @@ describe('states', () => {
     server.use(http.get('*/api/rooms/1/expenses/1', () => fail(500, 'INTERNAL', 'x')))
     renderDetail(1)
     expect(await screen.findByRole('heading', { name: "Couldn't load this page" }, { timeout: 4000 })).toBeInTheDocument()
+  })
+})
+
+describe('purchase breakdown', () => {
+  it('renders Purchase breakdown with Item / Qty / Paid and Total paid when items exist', async () => {
+    const withItems = { ...expenseDetails.find((e) => e.id === 1)!, totalAmount: '56.00', items: [
+      { id: 1, name: 'Dish soap', quantity: '2 bottles', amount: '36.00' },
+      { id: 2, name: 'Trash bags', quantity: null, amount: '20.00' },
+    ] }
+    server.use(http.get('*/api/rooms/1/expenses/1', () => ok(withItems)))
+    renderDetail(1)
+    expect(await screen.findByRole('heading', { name: 'Purchase breakdown' })).toBeInTheDocument()
+    const table = screen.getByRole('table', { name: 'Purchase breakdown' })
+    for (const h of ['Item', 'Qty', 'Paid']) expect(within(table).getByRole('columnheader', { name: h })).toBeInTheDocument()
+    expect(within(table).queryByRole('columnheader', { name: 'Unit price' })).not.toBeInTheDocument()
+    expect(within(table).getByText('Dish soap')).toBeInTheDocument()
+    expect(within(table).getByText('2 bottles')).toBeInTheDocument()
+    expect(within(table).getByText('¥ 36.00')).toBeInTheDocument()
+    const panel = within(screen.getByRole('region', { name: 'Purchase breakdown' }))
+    expect(panel.getByText('Total paid')).toBeInTheDocument()
+    expect(panel.getByText('¥ 56.00')).toBeInTheDocument()
+  })
+
+  it('no breakdown without items', async () => {
+    renderDetail(1)
+    await screen.findByText('Member shares')
+    expect(screen.queryByText('Purchase breakdown')).not.toBeInTheDocument()
   })
 })
