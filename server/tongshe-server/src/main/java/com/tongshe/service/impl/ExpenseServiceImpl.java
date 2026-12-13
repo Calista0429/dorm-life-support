@@ -109,12 +109,14 @@ public class ExpenseServiceImpl implements ExpenseService {
         long creatorId = CurrentUser.id();
 
         ValidInput in = validate(dto);
-        requireActiveMembers(roomId, in);
         requireDateAndAttachment(roomId, in);
 
-        // Serialize creations per room so "read the highest code, insert the next" cannot race (R12).
+        // Serialize creations per room so "read the highest code, insert the next" cannot race (R12), and so a member
+        // cannot leave between the participant check and the insert (M11).
         // Lock order is room, then ticket, everywhere (repair create locks the room before reading its codes).
         roomMapper.lockById(roomId);
+        requireCallerActive(roomId);
+        requireActiveMembers(roomId, in);
         requireLinkableRepair(roomId, dto.repairId());
 
         Instant now = clock.instant();
@@ -236,6 +238,9 @@ public class ExpenseServiceImpl implements ExpenseService {
         if (dto == null || dto.version() == null) {
             throw new AppException(ErrorCode.VALIDATION, "version is required");
         }
+        // Room lock first, then the expense row (M11), so a leave cannot slip in between the checks and the writes.
+        roomMapper.lockById(roomId);
+        requireCallerActive(roomId);
         Expense expense = expenseMapper.lockInRoom(expenseId, roomId);
         if (expense == null) {
             throw new AppException(ErrorCode.NOT_FOUND);
@@ -559,6 +564,13 @@ public class ExpenseServiceImpl implements ExpenseService {
         }
         return new ValidInput(title, total, dto.payerId(), dto.occurredOn(), note, dto.attachmentId(), shares,
                 ExpenseItems.validate(dto.items(), total));
+    }
+
+    /** M11: the caller may have left since the room interceptor looked; checked again under the room lock. */
+    private void requireCallerActive(long roomId) {
+        if (memberMapper.findActive(roomId, CurrentUser.id()) == null) {
+            throw new AppException(ErrorCode.FORBIDDEN_ROOM);
+        }
     }
 
     private void requireActiveMember(long roomId, long userId, String role) {

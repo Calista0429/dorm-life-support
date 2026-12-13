@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.tongshe.mapper.MemberBlockerMapper">
+    <!-- Only ACTIVE expenses and their current-version shares. ADVANCED and SETTLED shares never match. -->
+    <select id="findBlockers" resultType="com.tongshe.pojo.vo.BlockerVO">
+        SELECT t.expense_id, t.code, t.title, t.occurred_on, t.reason, t.amount
+        FROM (
+            SELECT e.id AS expense_id, e.code, e.title, e.occurred_on, 'UNPAID' AS reason, 1 AS ord, s.amount
+            FROM expense e JOIN expense_share s ON s.expense_id = e.id AND s.expense_version = e.version
+            WHERE e.room_id = #{roomId} AND e.status = 'ACTIVE' AND s.user_id = #{userId} AND s.payment_status = 'UNPAID'
+
+            UNION ALL
+            SELECT e.id, e.code, e.title, e.occurred_on, 'PAYMENT_PENDING', 2, s.amount
+            FROM expense e JOIN expense_share s ON s.expense_id = e.id AND s.expense_version = e.version
+            WHERE e.room_id = #{roomId} AND e.status = 'ACTIVE' AND s.user_id = #{userId}
+              AND s.payment_status = 'PENDING_VERIFY'
+
+            UNION ALL
+            SELECT e.id, e.code, e.title, e.occurred_on, 'OWED', 3, SUM(s.amount)
+            FROM expense e JOIN expense_share s ON s.expense_id = e.id AND s.expense_version = e.version
+            WHERE e.room_id = #{roomId} AND e.status = 'ACTIVE' AND e.payer_id = #{userId}
+              AND s.user_id &lt;&gt; e.payer_id AND s.payment_status = 'UNPAID'
+            GROUP BY e.id, e.code, e.title, e.occurred_on
+
+            UNION ALL
+            SELECT e.id, e.code, e.title, e.occurred_on, 'TO_VERIFY', 4, SUM(s.amount)
+            FROM expense e JOIN expense_share s ON s.expense_id = e.id AND s.expense_version = e.version
+            WHERE e.room_id = #{roomId} AND e.status = 'ACTIVE' AND e.payer_id = #{userId}
+              AND s.user_id &lt;&gt; e.payer_id AND s.payment_status = 'PENDING_VERIFY'
+            GROUP BY e.id, e.code, e.title, e.occurred_on
+
+            UNION ALL
+            SELECT e.id, e.code, e.title, e.occurred_on, 'RECORDED', 5, SUM(s.amount)
+            FROM expense e JOIN expense_share s ON s.expense_id = e.id AND s.expense_version = e.version
+            WHERE e.room_id = #{roomId} AND e.status = 'ACTIVE' AND e.created_by = #{userId}
+              AND e.payer_id &lt;&gt; #{userId}
+              AND s.payment_status IN ('UNPAID', 'PENDING_VERIFY')
+              AND NOT EXISTS (
+                  SELECT 1 FROM expense_share own
+                  WHERE own.expense_id = e.id AND own.expense_version = e.version AND own.user_id = #{userId}
+                    AND own.payment_status IN ('UNPAID', 'PENDING_VERIFY'))
+            GROUP BY e.id, e.code, e.title, e.occurred_on
+        ) t
+        ORDER BY t.occurred_on DESC, t.expense_id DESC, t.ord
+    </select>
+</mapper>

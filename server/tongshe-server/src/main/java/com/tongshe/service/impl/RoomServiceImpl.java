@@ -5,6 +5,7 @@ import com.tongshe.common.exception.ErrorCode;
 import com.tongshe.mapper.RoomMapper;
 import com.tongshe.mapper.RoomMemberMapper;
 import com.tongshe.pojo.entity.Room;
+import com.tongshe.pojo.enums.Role;
 import com.tongshe.pojo.vo.RoomVO;
 import com.tongshe.service.RoomService;
 import com.tongshe.web.RoomContext;
@@ -29,13 +30,18 @@ public class RoomServiceImpl implements RoomService {
 
     @Override
     public RoomVO view() {
+        return viewAs(RoomContext.role());
+    }
+
+    @Override
+    public RoomVO viewAs(Role role) {
         long roomId = RoomContext.roomId();
         Room room = roomMapper.findById(roomId);
         if (room == null) {
             throw new AppException(ErrorCode.NOT_FOUND);
         }
         return new RoomVO(room.getId(), room.getApartment(), room.getBuilding(), room.getRoomNo(), room.getTimezone(),
-                RoomContext.role(), roomMemberMapper.findActiveMembers(roomId));
+                role, roomMemberMapper.findActiveMembers(roomId));
     }
 
     @Override

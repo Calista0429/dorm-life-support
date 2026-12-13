@@ -32,8 +32,18 @@
     </select>
 
     <update id="reactivate">
-        UPDATE room_member SET status = 'ACTIVE', role = 'MEMBER', joined_at = #{joinedAt}
+        UPDATE room_member SET status = 'ACTIVE', role = 'MEMBER', joined_at = #{joinedAt}, left_at = NULL
         WHERE room_id = #{roomId} AND user_id = #{userId} AND status = 'LEFT'
+    </update>
+
+    <update id="markLeft">
+        UPDATE room_member SET status = 'LEFT', left_at = #{at}
+        WHERE room_id = #{roomId} AND user_id = #{userId} AND status = 'ACTIVE'
+    </update>
+
+    <update id="updateRole">
+        UPDATE room_member SET role = #{role}
+        WHERE room_id = #{roomId} AND user_id = #{userId} AND status = 'ACTIVE'
     </update>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
