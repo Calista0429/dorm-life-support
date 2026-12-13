@@ -1,7 +1,10 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http } from 'msw'
 import { useLocation } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../api/client'
+import { syncStatus } from '../../lib/syncStatus'
 import type { RepairBoardVO, RepairCardVO } from '../../api/types'
 import { ok } from '../../test/handlers'
 import { renderApp } from '../../test/render'
@@ -94,5 +97,32 @@ describe('RepairBoardPage', () => {
     renderBoard({ open: [], done: [], latestNote: null })
     expect(await screen.findByText('No repairs yet')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Report an issue' }).length).toBeGreaterThan(0)
+  })
+
+  describe('sync banner', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+      act(() => syncStatus.success())
+    })
+
+    it('shows the room number and the last-updated time', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-09T02:32:00Z')) // 10:32 in Asia/Shanghai
+      renderBoard()
+      expect(await screen.findByText('Room 602 repairs synced · Last updated 10:32')).toBeInTheDocument()
+    })
+
+    it('shows the connection-lost message with a refresh that refetches the board', async () => {
+      let hits = 0
+      server.use(http.get('*/api/rooms/1/repairs', () => (hits++, ok(board))))
+      renderApp(<RepairBoardPage />, { route: '/rooms/1/repairs' })
+      await screen.findByText('Desk lamp not working')
+      act(() => syncStatus.failure(new ApiError(0, 'NETWORK', 'offline')))
+      expect(await screen.findByText(/^Connection lost · Last updated \d\d:\d\d$/)).toBeInTheDocument()
+      const before = hits
+      await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+      await waitFor(() => expect(hits).toBeGreaterThan(before))
+      await waitFor(() => expect(screen.getByText(/repairs synced/)).toBeInTheDocument())
+    })
   })
 })

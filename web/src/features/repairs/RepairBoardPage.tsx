@@ -1,3 +1,4 @@
+import { RefreshCw } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { useRepairBoard } from '../../api/hooks/useRepairs'
 import { useRoom } from '../../api/hooks/useRoom'
@@ -5,7 +6,9 @@ import type { RepairCardVO } from '../../api/types'
 import { StateCard } from '../../components/states/StateCard'
 import { buttonClass } from '../../components/ui/Button'
 import { Panel } from '../../components/ui/Panel'
+import { time } from '../../lib/dates'
 import { BOARD_COLUMNS } from '../../lib/repairLabels'
+import { connectionLostLabel, useSyncStatus } from '../../lib/syncStatus'
 import { RepairCard } from './RepairCard'
 
 /** Four-column repair board (Figma 16:1823). Accepted and in-progress tickets share one column. */
@@ -13,6 +16,7 @@ export function RepairBoardPage() {
   const roomId = Number(useParams().roomId)
   const { data: room } = useRoom(roomId)
   const board = useRepairBoard(roomId)
+  const { ok, lastSuccessAt } = useSyncStatus()
 
   if (board.isError && !board.data) return <StateCard preset="loadFailed" onAction={() => void board.refetch()} />
   if (!board.data || !room)
@@ -42,6 +46,25 @@ export function RepairBoardPage() {
           </Link>
         </div>
       </header>
+
+      <div role="status" className="mb-7 flex h-12 items-center gap-3 rounded-input bg-mint px-3.5 text-[13px] leading-5 text-green">
+        <span aria-hidden className={`size-[7px] shrink-0 rounded-full ${ok ? 'bg-green' : 'bg-amber'}`} />
+        <span>
+          {ok
+            ? `Room ${room.roomNo} repairs synced${lastSuccessAt ? ` · Last updated ${time(lastSuccessAt.toISOString(), room.timezone)}` : ''}`
+            : connectionLostLabel(lastSuccessAt, room.timezone)}
+        </span>
+        {!ok && (
+          <button
+            type="button"
+            aria-label="Refresh"
+            onClick={() => void board.refetch()}
+            className="ml-auto cursor-pointer rounded-input p-1 text-green focus-visible:outline-2 focus-visible:outline-green"
+          >
+            <RefreshCw size={14} aria-hidden />
+          </button>
+        )}
+      </div>
 
       {isEmpty ? (
         <Panel className="flex flex-col items-start gap-3 px-[23px] py-8">

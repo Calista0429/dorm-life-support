@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
-import { time } from '../../lib/dates'
-import { useSyncStatus } from '../../lib/syncStatus'
+import { connectionLostLabel, useSyncStatus } from '../../lib/syncStatus'
 
 /** Top-bar connection indicator. Text always carries the state; the dot is decoration. */
 export function SyncStatus({ timeZone = 'Asia/Shanghai' }: { timeZone?: string }) {
@@ -16,9 +15,7 @@ export function SyncStatus({ timeZone = 'Asia/Shanghai' }: { timeZone?: string }
       </div>
     )
   }
-  const label = lastSuccessAt
-    ? `Connection lost · Last updated ${time(lastSuccessAt.toISOString(), timeZone)}`
-    : 'Connection lost'
+  const label = connectionLostLabel(lastSuccessAt, timeZone)
   return (
     <div className="flex items-center gap-2 text-xs text-muted" role="status">
       <span aria-hidden className="size-[7px] rounded-full bg-amber" />

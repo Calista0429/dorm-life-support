@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { ApiError } from '../api/client'
+import { time } from './dates'
 
 export type SyncStatus = { ok: boolean; lastSuccessAt?: Date }
 
@@ -31,4 +32,9 @@ export const syncStatus = {
 
 export function useSyncStatus(): SyncStatus {
   return useSyncExternalStore(syncStatus.subscribe, syncStatus.get)
+}
+
+/** "Connection lost · Last updated 10:32", shared by the top bar and page banners. */
+export function connectionLostLabel(lastSuccessAt: Date | undefined, timeZone: string): string {
+  return lastSuccessAt ? `Connection lost · Last updated ${time(lastSuccessAt.toISOString(), timeZone)}` : 'Connection lost'
 }
