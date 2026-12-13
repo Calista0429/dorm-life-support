@@ -2,8 +2,6 @@ package com.tongshe.service.impl;
 
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
-import com.tongshe.common.exception.AppException;
-import com.tongshe.common.exception.ErrorCode;
 import com.tongshe.common.result.PageResult;
 import com.tongshe.mapper.ExpenseItemMapper;
 import com.tongshe.mapper.LedgerMapper;
@@ -26,7 +24,6 @@ import java.util.stream.Collectors;
 @Service
 public class PurchaseServiceImpl implements PurchaseService {
 
-    private static final int MAX_PAGE_SIZE = 50;
     private static final int CARD_ITEMS = 3;
 
     private final PurchaseMapper purchaseMapper;
@@ -42,13 +39,9 @@ public class PurchaseServiceImpl implements PurchaseService {
     @Override
     @Transactional(readOnly = true)
     public PageResult<PurchaseCardVO> list(Integer page, Integer pageSize) {
-        int p = page == null ? 1 : page;
-        int size = pageSize == null ? 10 : pageSize;
-        if (p < 1 || size < 1 || size > MAX_PAGE_SIZE) {
-            throw new AppException(ErrorCode.VALIDATION, "page must be >= 1 and pageSize 1.." + MAX_PAGE_SIZE);
-        }
+        PageParams paging = PageParams.of(page, pageSize);
         Page<LedgerExpenseRow> rows;
-        try (Page<LedgerExpenseRow> started = PageHelper.startPage(p, size)) {
+        try (Page<LedgerExpenseRow> started = PageHelper.startPage(paging.page(), paging.pageSize())) {
             rows = (Page<LedgerExpenseRow>) purchaseMapper.findPurchases(RoomContext.roomId());
         }
         return new PageResult<>(rows.getTotal(), toCards(rows));

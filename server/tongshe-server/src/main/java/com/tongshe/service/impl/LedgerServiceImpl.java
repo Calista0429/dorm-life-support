@@ -38,7 +38,6 @@ import java.util.stream.Collectors;
 public class LedgerServiceImpl implements LedgerService {
 
     private static final Set<String> TABS = Set.of("all", "toConfirm", "unsettled");
-    private static final int MAX_PAGE_SIZE = 50;
     private static final int RECENT_EXPENSES = 5;
     private static final int ACTIVITY = 10;
     private static final BigDecimal ZERO = new BigDecimal("0.00");
@@ -60,11 +59,9 @@ public class LedgerServiceImpl implements LedgerService {
         if (!TABS.contains(tab)) {
             throw new AppException(ErrorCode.VALIDATION, "tab must be all, toConfirm or unsettled");
         }
-        int page = query.page() == null ? 1 : query.page();
-        int pageSize = query.pageSize() == null ? 10 : query.pageSize();
-        if (page < 1 || pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
-            throw new AppException(ErrorCode.VALIDATION, "page must be >= 1 and pageSize 1.." + MAX_PAGE_SIZE);
-        }
+        PageParams paging = PageParams.of(query.page(), query.pageSize());
+        int page = paging.page();
+        int pageSize = paging.pageSize();
         // Without a month the "all" tab is unfiltered; the other tabs never look at it.
         LocalDate from = null;
         LocalDate to = null;
