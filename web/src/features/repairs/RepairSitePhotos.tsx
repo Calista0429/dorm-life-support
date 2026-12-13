@@ -7,11 +7,11 @@ import type { AttachmentVO } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { MAX_PHOTOS } from './RepairPhotos'
 
-function Thumb({ roomId, photo, index }: { roomId: number; photo: AttachmentVO; index: number }) {
+function Thumb({ roomId, repairId, photo, index }: { roomId: number; repairId: number; photo: AttachmentVO; index: number }) {
   const link = useAttachmentLink(roomId, photo.id)
   return (
     <li className="h-[96px] w-[96px] overflow-hidden rounded-input border border-line bg-paper">
-      <Link to={`/rooms/${roomId}/attachments/${photo.id}`} className="block h-full w-full focus-visible:outline-2 focus-visible:outline-green">
+      <Link to={`/rooms/${roomId}/attachments/${photo.id}`} state={{ from: 'repair', repairId }} className="block h-full w-full focus-visible:outline-2 focus-visible:outline-green">
         {link.data ? (
           <img src={link.data.url} alt={`Photo ${index + 1}`} className="h-full w-full object-cover" />
         ) : (
@@ -34,11 +34,13 @@ function message(e: unknown): string {
 /** Site record (Figma 16:1958): the ticket's photos, and an Add photo button while there is room for more. */
 export function RepairSitePhotos({
   roomId,
+  repairId,
   photos,
   canAdd,
   onAdd,
 }: {
   roomId: number
+  repairId: number
   photos: AttachmentVO[]
   canAdd: boolean
   /** Attaches an uploaded attachment to the ticket. */
@@ -75,7 +77,7 @@ export function RepairSitePhotos({
       ) : (
         <ul className="flex flex-wrap gap-3">
           {photos.map((p, i) => (
-            <Thumb key={p.id} roomId={roomId} photo={p} index={i} />
+            <Thumb key={p.id} roomId={roomId} repairId={repairId} photo={p} index={i} />
           ))}
         </ul>
       )}

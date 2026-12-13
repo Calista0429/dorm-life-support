@@ -23,7 +23,7 @@ const auth: AuthContextValue = {
 /** Renders `ui` at `route` under `path`, with the real QueryClient policy, a router and a signed-in user. */
 export function renderApp(
   ui: ReactElement,
-  { route = '/rooms/1', path = '/rooms/:roomId/*', queryClient = createQueryClient() } = {},
+  { route = '/rooms/1' as string | { pathname: string; state?: unknown }, path = '/rooms/:roomId/*', queryClient = createQueryClient() } = {},
 ): { queryClient: QueryClient } & ReturnType<typeof render> {
   const result = render(
     <QueryClientProvider client={queryClient}>

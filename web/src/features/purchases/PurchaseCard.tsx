@@ -25,6 +25,7 @@ export function PurchaseCard({ roomId, purchase: p }: { roomId: number; purchase
       <div aria-hidden className="mt-5 h-px bg-line" />
       <Link
         to={`/rooms/${roomId}/expenses/${p.expenseId}`}
+        aria-label={`View ${p.title} purchase & receipt`}
         className="mt-5 self-start text-sm leading-[21px] font-medium text-green hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green"
       >
         View purchase &amp; receipt

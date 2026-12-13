@@ -8,6 +8,7 @@ import { fail, ok } from '../../test/handlers'
 import { roomAsMember } from '../../test/fixtures'
 import { renderApp } from '../../test/render'
 import { server } from '../../test/server'
+import { ReceiptPage } from '../attachments/ReceiptPage'
 import { RepairDetailPage } from './RepairDetailPage'
 import { RepairDonePage } from './RepairDonePage'
 
@@ -63,6 +64,7 @@ function renderDetail(initial: RepairDetailVO, { member = false } = {}) {
     <Routes>
       <Route path="repairs/:id" element={<RepairDetailPage />} />
       <Route path="repairs/:id/done" element={<RepairDonePage />} />
+      <Route path="attachments/:attachmentId" element={<ReceiptPage />} />
       <Route path="*" element={<Where />} />
     </Routes>,
     { route: '/rooms/1/repairs/7' },
@@ -292,6 +294,15 @@ describe('RepairDetailPage', () => {
     await user.upload(screen.getByLabelText('Add photo file'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0].body).toEqual({ attachmentId: 55 })
+  })
+
+  it('a site photo opens the viewer as Photo with Back to ticket', async () => {
+    const user = setup()
+    renderDetail(detail('IN_PROGRESS', { photos: [{ id: 55, fileName: 'tap.jpg', contentType: 'image/jpeg', size: 10 }] }))
+    await user.click(await screen.findByRole('link', { name: 'Photo 1' }))
+    expect(await heading('Photo')).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Back to ticket' }))
+    expect(await heading('Leaking balcony tap')).toBeInTheDocument()
   })
 
   it('Add photo hidden at 6 photos', async () => {

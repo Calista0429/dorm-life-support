@@ -133,7 +133,7 @@ export function RepairDetailPage() {
         <Panel className="min-h-[702px] px-[23px] pt-[21px] pb-6">
           <h2 className="text-[19px] leading-[29px] font-bold text-ink">Site record</h2>
           <div className="mt-[21px]">
-            <RepairSitePhotos roomId={roomId} photos={repair.photos} canAdd={perm.canAddPhoto} onAdd={(attachmentId) => addPhoto.mutateAsync(attachmentId)} />
+            <RepairSitePhotos roomId={roomId} repairId={repair.id} photos={repair.photos} canAdd={perm.canAddPhoto} onAdd={(attachmentId) => addPhoto.mutateAsync(attachmentId)} />
           </div>
 
           <h2 className="mt-[34px] text-[19px] leading-[29px] font-bold text-ink">Ticket details</h2>

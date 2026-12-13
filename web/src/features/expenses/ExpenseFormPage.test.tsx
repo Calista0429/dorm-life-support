@@ -868,6 +868,17 @@ describe('items', () => {
     expect(await screen.findByText(msg)).toBeInTheDocument()
   })
 
+  it('edit of a purchase sends its existing items in the PUT body', async () => {
+    serveExpense({ ...editable, items: [{ id: 1, name: 'Meter fee', quantity: '1', amount: '248.60' }] })
+    const seen = spyPut()
+    const user = userEvent.setup()
+    renderForm('/rooms/1/expenses/1/edit')
+    await screen.findByLabelText(/expense name/i)
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(seen).toHaveLength(1))
+    expect(seen[0].items).toEqual([{ name: 'Meter fee', quantity: '1', amount: '248.60' }])
+  })
+
   it('edit always sends items, [] when none', async () => {
     serveExpense(editable)
     const seen = spyPut()

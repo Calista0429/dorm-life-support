@@ -35,7 +35,10 @@ export function ReceiptPage() {
     return <StateCard preset="loadFailed" onAction={() => void refetch()} />
   }
 
-  const list = `/rooms/${roomId}/expenses`
+  // Repair photos link here with `{ from: 'repair', repairId }`; receipts carry no state.
+  const state = location.state as { from?: string; repairId?: number } | null
+  const fromRepair = state?.from === 'repair' && typeof state.repairId === 'number'
+  const list = fromRepair ? `/rooms/${roomId}/repairs/${state.repairId}` : `/rooms/${roomId}/expenses`
   // `key` is "default" for the first entry of the session, i.e. there is nowhere in the app to go back to.
   const hasHistory = location.key !== 'default'
   const isImage = file?.contentType.startsWith('image/') ?? false
@@ -44,7 +47,7 @@ export function ReceiptPage() {
   return (
     <div>
       <header className="relative mb-[37px]">
-        <h1 className="text-[30px] leading-[45px] font-bold text-ink">Receipt</h1>
+        <h1 className="text-[30px] leading-[45px] font-bold text-ink">{fromRepair ? 'Photo' : 'Receipt'}</h1>
         <p className="mt-1 text-sm leading-[21px] text-muted">{file ? `${file.fileName} · ${formatSize(file.size)}` : ' '}</p>
         <Link
           to={list}
@@ -55,14 +58,14 @@ export function ReceiptPage() {
           }}
           className={buttonClass('secondary', 'absolute top-[7px] right-0 w-[143px] text-xs')}
         >
-          Back to expenses
+          {fromRepair ? 'Back to ticket' : 'Back to expenses'}
         </Link>
       </header>
 
       <Panel className="mx-auto w-[884px] max-w-full px-[31px] pt-[25px] pb-[28px]">
         <div className="flex h-[546px] items-center justify-center overflow-hidden rounded-[12px] bg-receipt p-[30px]">
           {!file ? (
-            <div role="status" aria-label="Loading receipt" className="h-full w-full animate-pulse rounded-input bg-gray" />
+            <div role="status" aria-label={fromRepair ? 'Loading photo' : 'Loading receipt'} className="h-full w-full animate-pulse rounded-input bg-gray" />
           ) : isImage ? (
             <img src={file.url} alt={file.fileName} className="max-h-full max-w-full border border-line bg-paper object-contain" />
           ) : isPdf ? (

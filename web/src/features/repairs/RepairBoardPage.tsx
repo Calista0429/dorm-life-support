@@ -68,7 +68,7 @@ export function RepairBoardPage() {
 
       {isEmpty ? (
         <Panel className="flex flex-col items-start gap-3 px-[23px] py-8">
-          <h2 className="text-[19px] leading-[29px] font-bold text-ink">No repairs yet</h2>
+          <h2 className="text-[19px] leading-[29px] font-bold text-ink">No open repairs</h2>
           <p className="text-sm leading-[21px] text-muted">Report what needs fixing and the whole room can follow it.</p>
           <Link to={newPath} className={buttonClass('soft', 'mt-2 w-[132px]')}>
             Report an issue

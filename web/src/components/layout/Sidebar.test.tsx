@@ -29,6 +29,12 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: 'Repairs' })).not.toHaveClass('bg-nav-active')
   })
 
+  it('highlights Repairs, not Expenses, on a viewer opened from a repair photo', () => {
+    renderApp(<Sidebar roomId={1} room={room} />, { route: { pathname: '/rooms/1/attachments/7', state: { from: 'repair', repairId: 3 } } })
+    expect(screen.getByRole('link', { name: 'Repairs' })).toHaveClass('bg-nav-active')
+    expect(screen.getByRole('link', { name: 'Expenses' })).not.toHaveClass('bg-nav-active')
+  })
+
   it('Notifications tooltip says Coming in phase 3', async () => {
     renderApp(<Sidebar roomId={1} room={room} />)
     await userEvent.hover(screen.getByText('Notifications'))

@@ -242,6 +242,41 @@ describe('payment submitted page (Figma 16:1414)', () => {
   })
 })
 
+describe('linked repair line (Figma 16:3282, 16:3384)', () => {
+  const repair = { id: 12, code: 'R-202612-003', title: 'Leaking tap' }
+  const serve = (withRepair: boolean) =>
+    server.use(
+      http.get('*/api/rooms/1/expenses/7', () =>
+        ok({
+          ...confirmedByMe,
+          repair: withRepair ? repair : null,
+          shares: confirmedByMe.shares.map((s) =>
+            s.userId === 1
+              ? { ...s, paymentStatus: 'PENDING_VERIFY' as const, activePayment: { id: 9, amount: s.amount, payeeName: 'Zhou Yu', paidAt: '2026-12-10T01:00:00Z', method: 'WECHAT' as const, status: 'PENDING_VERIFY' as const, attachmentId: null } }
+              : s,
+          ),
+          permissions: { ...confirmedByMe.permissions, canPay: true },
+        }),
+      ),
+    )
+
+  it.each(['pay', 'paid'])('shows it on the %s page for a repair cost', async (page) => {
+    serve(true)
+    renderAt(`expenses/7/${page}`)
+    const link = await screen.findByRole('link', { name: 'R-202612-003 · Leaking tap' })
+    expect(link).toHaveAttribute('href', '/rooms/1/repairs/12')
+    expect(screen.getByText(/Linked repair/)).toBeInTheDocument()
+  })
+
+  it.each(['pay', 'paid'])('does not show it on the %s page otherwise', async (page) => {
+    serve(false)
+    renderAt(`expenses/7/${page}`)
+    await screen.findByRole('heading', { level: 1 })
+    await screen.findByText(page === 'pay' ? 'December electricity · My share' : 'Payment record submitted')
+    expect(screen.queryByText(/Linked repair/)).not.toBeInTheDocument()
+  })
+})
+
 describe('end to end', () => {
   it('detail -> Record payment -> submit -> submitted', async () => {
     renderAt('expenses/7')

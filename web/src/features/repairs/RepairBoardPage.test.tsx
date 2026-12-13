@@ -93,9 +93,11 @@ describe('RepairBoardPage', () => {
     expect(screen.getByRole('link', { name: 'Report an issue' })).toHaveAttribute('href', '/rooms/1/repairs/new')
   })
 
-  it('empty state No repairs yet', async () => {
+  it('empty state No open repairs, with the closed tickets link still shown', async () => {
     renderBoard({ open: [], done: [], latestNote: null })
-    expect(await screen.findByText('No repairs yet')).toBeInTheDocument()
+    expect(await screen.findByText('No open repairs')).toBeInTheDocument()
+    expect(screen.queryByText('No repairs yet')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'View closed tickets' })).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Report an issue' }).length).toBeGreaterThan(0)
   })
 

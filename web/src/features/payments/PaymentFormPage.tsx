@@ -17,6 +17,7 @@ import { Panel } from '../../components/ui/Panel'
 import { Select } from '../../components/ui/Select'
 import { formatMoney } from '../../lib/money'
 import { AttachmentUpload } from '../attachments/AttachmentUpload'
+import { LinkedRepair } from '../expenses/LinkedRepair'
 import { isNotFound, parseId } from '../../lib/ids'
 import { CannotPay, ExpenseNotFound, PageSkeleton } from './paymentShared'
 
@@ -113,6 +114,7 @@ export function PaymentFormPage() {
 
       <Panel className="mx-auto w-[880px] max-w-full px-[31px] pt-[25px] pb-[32px]">
         <h2 className="text-[17px] leading-[26px] font-bold text-ink">{`${expense.title} · My share`}</h2>
+        {expense.repair && <LinkedRepair roomId={roomId} repair={expense.repair} className="mt-1" />}
         <p className="mt-[15px] text-[42px] leading-[63px] font-bold text-ink">{formatMoney(mine.amount)}</p>
         <div className="mt-[17px] flex h-[52px] items-center gap-3 rounded-input bg-sand px-3.5">
           <MaskIcon src={infoIcon} size={18} className="text-amber" />

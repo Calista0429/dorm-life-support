@@ -71,9 +71,10 @@ describe('PurchasesPage', () => {
   })
 
   it('card links to the expense detail', async () => {
-    serve([card(1)])
+    serve([card(1), card(2)])
     renderPage()
-    expect(await screen.findByRole('link', { name: /View purchase & receipt/ })).toHaveAttribute('href', '/rooms/1/expenses/41')
+    expect(await screen.findByRole('link', { name: 'View Cleaning supplies 1 purchase & receipt' })).toHaveAttribute('href', '/rooms/1/expenses/41')
+    expect(screen.getByRole('link', { name: 'View Cleaning supplies 2 purchase & receipt' })).toBeInTheDocument()
   })
 
   it('Record a purchase goes to /expenses/new?purchase=1', async () => {

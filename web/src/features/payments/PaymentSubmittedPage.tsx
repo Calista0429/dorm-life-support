@@ -10,6 +10,7 @@ import { Tooltip } from '../../components/ui/Tooltip'
 import { formatMoney } from '../../lib/money'
 import { isNotFound, parseId } from '../../lib/ids'
 import { ReceiptLink } from '../attachments/ReceiptLink'
+import { LinkedRepair } from '../expenses/LinkedRepair'
 import { ExpenseNotFound } from './paymentShared'
 
 /** Confirmation after recording a payment (Figma 16:1414). */
@@ -50,6 +51,7 @@ export function PaymentSubmittedPage() {
         <img src={clockIcon} alt="" width={64} height={64} className="mt-[47px]" />
         <h2 className="mt-[41px] text-[30px] leading-[45px] font-bold text-ink">{`${formatMoney(payment.amount)} · Awaiting receipt confirmation`}</h2>
         <p className="mt-[18px] text-base leading-6 text-muted">{`Once ${payment.payeeName} verifies receipt, the updated status will be shared with your room.`}</p>
+        {expense.repair && <LinkedRepair roomId={roomId} repair={expense.repair} className="mt-3" />}
         <Badge tone="amber" className="mt-[43px] w-[180px]">
           Awaiting verification
         </Badge>

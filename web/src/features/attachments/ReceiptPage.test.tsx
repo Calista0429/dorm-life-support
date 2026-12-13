@@ -17,6 +17,16 @@ const renderAt = (id: string) =>
     { route: `/rooms/1/attachments/${id}`, path: '/rooms/:roomId/*' },
   )
 
+const renderFromRepair = () =>
+  renderApp(
+    <Routes>
+      <Route path="attachments/:attachmentId" element={<ReceiptPage />} />
+      <Route path="repairs/:id" element={<p>ticket page</p>} />
+      <Route path="expenses" element={<p>ledger page</p>} />
+    </Routes>,
+    { route: { pathname: '/rooms/1/attachments/55', state: { from: 'repair', repairId: 7 } }, path: '/rooms/:roomId/*' },
+  )
+
 const link = (over: Record<string, unknown> = {}, counter?: { n: number }) =>
   http.get('*/api/rooms/1/attachments/:id', () => {
     if (counter) counter.n += 1
@@ -77,6 +87,21 @@ describe('receipt viewer (Figma 16:3062)', () => {
     server.use(http.get('*/api/rooms/1/attachments/:id', () => fail(500, 'INTERNAL', 'x')))
     renderAt('55')
     expect(await screen.findByText("Couldn't load this page", {}, { timeout: 4000 })).toBeInTheDocument()
+  })
+
+  it('opened from a repair photo it says Photo and Back to ticket', async () => {
+    renderFromRepair()
+    expect(await screen.findByRole('heading', { name: 'Photo' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Receipt' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Back to expenses' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: 'Back to ticket' }))
+    expect(await screen.findByText('ticket page')).toBeInTheDocument()
+  })
+
+  it('a receipt link keeps the Receipt and Back to expenses wording', async () => {
+    renderAt('55')
+    expect(await screen.findByRole('heading', { name: 'Receipt' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Back to ticket' })).not.toBeInTheDocument()
   })
 
   it('Back goes to the expenses list when there is no history', async () => {
