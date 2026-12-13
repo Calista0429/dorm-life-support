@@ -99,6 +99,47 @@ describe('validateExpense', () => {
     it('compares the amount by cents, not text', () => {
       expect(errorsOf({ ...loaded, amount: '100' }, leftCtx).payerId).toBeUndefined()
     })
+
+    it('itemsChangeTotal_withLeftParticipant_isBlocked', () => {
+      const withItems = {
+        ...loaded,
+        payerId: 1,
+        amount: '104.00',
+        items: [
+          { name: 'Soap', quantity: '', amount: '60.00' },
+          { name: 'Paper', quantity: '', amount: '44.00' },
+        ],
+      }
+      const leftWithItems = { ...leftCtx, loaded: withItems }
+      const changedTotal = {
+        ...withItems,
+        items: [
+          { name: 'Soap', quantity: '', amount: '60.00' },
+          { name: 'Paper', quantity: '', amount: '50.00' },
+        ],
+      }
+      expect(errorsOf(changedTotal, leftWithItems).participants).toBe(MSG)
+    })
+
+    it('itemsRenamed_sameTotal_withLeftParticipant_allowed', () => {
+      const withItems = {
+        ...loaded,
+        payerId: 1,
+        amount: '104.00',
+        items: [
+          { name: 'Soap', quantity: '', amount: '60.00' },
+          { name: 'Paper', quantity: '', amount: '44.00' },
+        ],
+      }
+      const renamed = {
+        ...withItems,
+        items: [
+          { name: 'Detergent', quantity: '', amount: '60.00' },
+          { name: 'Tissue', quantity: '', amount: '44.00' },
+        ],
+      }
+      expect(errorsOf(renamed, { ...leftCtx, loaded: withItems })).toEqual({})
+    })
   })
 
   it('custom split: every share at least 0.01 and the sum equals the total', () => {

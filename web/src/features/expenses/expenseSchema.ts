@@ -165,10 +165,13 @@ const centsOf = (raw: string): bigint | null => {
   return n === null ? null : toCents(n)
 }
 
+/** The total that counts: the item sum when there are items (the `amount` field can be stale), else `amount`. */
+const effectiveCents = (v: ExpenseFormValues): bigint | null => (v.items.length > 0 ? centsOf(sumItems(v.items) ?? '') : centsOf(v.amount))
+
 /** True when amount (by cents), payer, split method, participant set and custom shares all equal the loaded ones. */
 function sameReconfirmFields(a: ExpenseFormValues, b: ExpenseFormValues): boolean {
-  const amount = centsOf(a.amount)
-  if (amount === null || amount !== centsOf(b.amount) || a.payerId !== b.payerId || a.splitMethod !== b.splitMethod) return false
+  const amount = effectiveCents(a)
+  if (amount === null || amount !== effectiveCents(b) || a.payerId !== b.payerId || a.splitMethod !== b.splitMethod) return false
   if (a.participantIds.length !== b.participantIds.length || !a.participantIds.every((id) => b.participantIds.includes(id))) return false
   if (a.splitMethod === 'EQUAL') return true
   return a.participantIds.every((id) => {
